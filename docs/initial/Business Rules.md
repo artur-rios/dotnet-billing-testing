@@ -1,0 +1,77 @@
+# Business Rules — ArturRios.Billing.Testing
+
+The kit turns `ArturRios.Billing`'s business rules (its `docs/initial/Business Rules.md`) into tests.
+These are the rules of the kit itself: how a provider plugs in, and what each check expects.
+
+## Domain Entities
+
+| Entity | What it represents |
+|---|---|
+| **Conformance suite** | The kit's abstract test classes, which a provider's test project derives from. |
+| **Provider fixture** | What a provider supplies to build its provider under test: its registration, under a settings prefix and settings the kit gives. |
+| **Provider stub** | The provider's stubbed API, behind an interface the kit defines. The kit programs it in neutral terms; the provider turns each instruction into its API's own answer. |
+| **Stub answer** | One neutral instruction to the stub: answer Ok with a value, a 4xx with an error code, a 5xx, a timeout, a network failure, an answer that is not what was asked, or a given raw status. |
+| **Webhook signer** | What a provider supplies to sign a sample webhook body, at a given time, the way its provider does. |
+| **Capability declaration** | What a provider declares about the things the contract lets providers differ on: the checkout styles it supports, whether it can cancel a checkout, the subscription and checkout statuses it documents with their neutral states, and its webhook timestamp tolerance. |
+| **Programmable HTTP handler** | A shipped `HttpMessageHandler` a provider can build its stub on, recording every request it receives. |
+| **Log capture** | A shipped logger that records every log line, so the kit can check none carries an id or a secret. |
+| **Fixed clock** | A shipped `now`, so webhook timestamps are tested at exact distances from it. |
+
+## Relationships
+
+| From | To | Cardinality |
+|---|---|---|
+| Provider test project | Conformance suite | derives from it, once per configuration it runs |
+| Provider | Provider fixture, stub, signer, declaration | exactly one of each per configuration |
+| Provider stub | Programmable HTTP handler | zero or one: a provider may keep its own stub |
+| Conformance suite | Kit version | the kit's version, independent of the core's |
+
+## Rules
+
+| ID | Rule | Rationale |
+|---|---|---|
+| BR-01 | The kit references `ArturRios.Billing` and never a provider package; a provider references the kit from its test project only. | The kit is neutral, and never ships inside an app. |
+| BR-02 | The kit's versions move on their own; each release states the `ArturRios.Billing` version it references. | The owner's decision: the kit is versioned independently. |
+| BR-03 | Each provider keeps its own stub, behind the kit's stub interface; the kit programs it only in neutral terms. | Only the provider knows its API's wire format; Paddle keeps its existing `PaddleStub`. |
+| BR-04 | The kit ships a programmable `HttpMessageHandler` a provider may build its stub on. | Polar and Stripe need not each write the plumbing. |
+| BR-05 | A provider declares its capabilities explicitly, and the kit checks the provider against its declaration; the kit never infers a capability from stub answers. | Inferring would let a broken operation pass as an unsupported one. |
+| BR-06 | The declaration lists only what the contract lets providers differ on: the checkout styles it supports, whether a checkout can be canceled, the documented subscription statuses and their neutral states, the documented checkout statuses and their neutral states, and the webhook timestamp tolerance. | Everything else the contract fixes, so the kit fixes it too. |
+| BR-07 | A 4xx-class stub answer must give Rejected with the error code; a 5xx-class answer, a timeout, a network failure, or an answer that is not what was asked must give Unavailable; no call may throw. | The core's BR-01 to BR-03. |
+| BR-08 | Every declared subscription status must map to its declared neutral state and keep its raw status; a status outside the declaration must map to Unknown, and asking whether such a subscription is canceled must give Unavailable. | The core's BR-11 to BR-13. |
+| BR-09 | Every declared checkout status must map to its declared neutral state; a status outside the declaration must give Unavailable. | The core's BR-15. |
+| BR-10 | A provider declared able to cancel must answer Canceled for an open checkout; one declared unable must answer NotCancelable with the expiry. Either must answer AlreadyExpired for an expired checkout and AlreadyPaid for a paid one. | The core's BR-14, and Polar's checkout that cannot be canceled. |
+| BR-11 | A webhook must read Invalid for a wrong signature, a missing signature header, or a timestamp just beyond the declared tolerance on either side of `now`; and must read as authentic just within it. | The core's BR-08; the tolerance is tested at its edges. |
+| BR-12 | An authentic webhook with a malformed payload must read Unreadable; webhook header names must match in any case. | The core's BR-09 and BR-10. |
+| BR-13 | An event must carry the reference only when its proof verifies; a missing, malformed or wrong proof must carry none. | The core's BR-05 to BR-07. |
+| BR-14 | A provider id the plan map does not hold must be reported with no plan code. | The core's BR-21. |
+| BR-15 | Settings must be read under the prefix the kit gives; a missing setting must fail registration naming the setting and never its value; registering must make no call to the stub. | The core's BR-23 and BR-24. |
+| BR-16 | No log line written during any kit test may contain a customer id, subscription id, checkout id, reference, key, secret or body the kit used. | The core's prohibition on logging ids and secrets. |
+| BR-17 | `NullBillingProvider` must answer every call Unavailable and read every webhook as Invalid. | The core's BR-25. |
+| BR-18 | A provider may run the suite more than once, with different settings, and must pass each run. | Stripe runs it under both merchant models. |
+| BR-19 | Every kit test names the contract rule it checks, so a failure says which rule the provider broke. | A conformance failure must be actionable. |
+| BR-20 | The kit runs against stubs only and never calls a real provider. | Tests must be fast, repeatable and free of live keys. |
+| BR-21 | A checkout in a declared style must return what that style needs; a checkout in a style the provider does not declare must be Rejected with the library's error code. | The core's BR-19; Paddle supports the embedded style only. |
+| BR-22 | A coupon code outside the coupon map, a reference over 200 characters, or a quantity below one must be Rejected with the library's error code, before any call to the stub. | The core's BR-04, BR-17, BR-18 and BR-29. |
+
+## Validation Constraints
+
+| Field | Constraints |
+|---|---|
+| Capability declaration | Required; every documented status listed once, with exactly one neutral state; tolerance greater than zero. |
+| Provider fixture | Must register the provider from the settings and prefix the kit gives. |
+| Webhook signer | Must sign at the time the kit gives, not the system clock. |
+
+## Permissions
+
+Not applicable: the kit is a test library with no users or roles.
+
+## Lifecycle
+
+Not applicable: the kit holds no state between tests. Each test builds its provider and stub afresh.
+
+## Prohibitions
+
+- Never reference a provider package from the kit.
+- Never call a real provider, or use a live key.
+- Never infer a provider's capabilities from its answers.
+- Never let a kit test pass on a provider that breaks the rule it names.
