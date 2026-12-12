@@ -24,6 +24,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `LogCapture`, with the fixture's settings under a fresh kit prefix (`CheckContext`). A check fails, naming the
   rule, when the capability declaration is invalid, when registration fails, when the settings do not map a catalog
   code the check uses, and when the provider sends a request around the stub. Its checks carry the `Unit` category.
+- The extension points a gateway package plugs into the kit with (UC-12): `IPaymentGatewayFixture`;
+  `IPaymentGatewayStub`, programmed with neutral `GatewayStubAnswer`s (`GatewayStubAnswerKinds`) per
+  `GatewayOperations`, reporting `GatewayStubCall`s, and setting a card's issuing country; and
+  `GatewayCapabilities`, with `GatewayMethodInterfaces` and `DocumentedNotificationKind` entries, whose `Validate()`
+  names every fault. `GatewayConformanceSuite<TFixture>`, the base of the gateway suites, runs each check as
+  `ConformanceSuite` does (`GatewayCheckContext`).
 - The test helpers, usable by the suites and by any provider's own tests (UC-11):
   - `ProgrammableHttpHandler`, an `HttpMessageHandler` that answers queued responses matched by method and path,
     simulates a timeout or a network failure with the exceptions `HttpClient` throws for them, answers an unmatched

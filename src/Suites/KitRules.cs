@@ -10,4 +10,8 @@ internal static class KitRules
     public const string Registration = "Kit FR-PL-02 (fixture registration)";
 
     public const string StubsOnly = "Kit BR-20 (stubs only)";
+
+    public const string GatewayDeclaration = "Kit BR-24 (gateway capability declaration)";
+
+    public const string GatewayRegistration = "Kit FR-GP-02 (gateway fixture registration)";
 }
