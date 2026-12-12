@@ -25,4 +25,9 @@ public interface IPaymentGatewayStub
     /// <param name="token">The entry token or method token.</param>
     /// <param name="country">The issuing country, as an ISO 3166-1 alpha-2 code such as <c>BR</c>.</param>
     void SetIssuerCountry(string token, string country);
+
+    /// <summary>Builds the body the company sends for a notification, unsigned.</summary>
+    /// <param name="notification">The notification, in neutral terms.</param>
+    /// <returns>The raw body, as the company sends it.</returns>
+    string NotificationBody(StubNotification notification);
 }

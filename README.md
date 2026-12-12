@@ -137,7 +137,7 @@ request is opened.
 | [M-03 — Operation checks](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/106) | The kit checks a provider's results, checkouts, subscription operations, portal and prices. | M-01, M-02 | 4 | 0 / 4 closed |
 | [M-04 — Webhook and security checks](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/107) | The kit checks webhook reading, the reference proof, and that no id or secret is logged. | M-01, M-02 | 3 | 0 / 3 closed |
 | [M-05 — Settings and billing off](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/108) | The kit checks settings and registration, and holds `NullBillingProvider` to billing off. | M-01, M-02 | 2 | 0 / 2 closed |
-| [M-06 — Gateway checks](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/132) | A gateway package's test project can plug in and is held to the gateway contract, and a billing engine's tests can use `FakePaymentGateway`. | M-01, M-02 | 4 | 3 / 4 closed |
+| [M-06 — Gateway checks](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/132) | A gateway package's test project can plug in and is held to the gateway contract, and a billing engine's tests can use `FakePaymentGateway`. | M-01, M-02 | 4 | 4 / 4 closed |
 
 The counts are as of when the milestones were created. The milestone pages on Forgejo are the live
 view.
@@ -187,7 +187,7 @@ view.
 |---|---|---|---|
 | [#14](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/14) | UC-12 — Plug a gateway into the kit | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | done |
 | [#15](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/15) | UC-13 — Check gateway operations | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | done |
-| [#16](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/16) | UC-14 — Check gateway notifications | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+| [#16](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/16) | UC-14 — Check gateway notifications | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | done |
 | [#17](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/17) | UC-15 — Use the fake gateway | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | done |
 
 ## Contributing

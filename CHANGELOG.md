@@ -31,6 +31,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   what the kit used, the package's `IPaymentGatewayFactory`, unknown outcomes after a timeout, confirmations read back
   by id and payments found by reference. A check the declaration makes moot passes without calling the gateway.
   `IPaymentGatewayFixture.Register` now registers the package's factory too.
+- `GatewayNotificationConformance<TFixture>`, the notification suite a gateway package derives (UC-14). Its 9 checks
+  hold the gateway to core BR-39, BR-40 and BR-46: each declared kind Accepted as its type with the company's event
+  id, the object's id and the reference; the tolerance on both sides of `now`; Refused for another body's signature,
+  no signature header or an unparseable body; Ignored for the unmapped kind; header names in any case; the same event
+  id when read twice; dispute and card-saving events naming their objects; and no throw, and no stub call, on any
+  read. The stub builds each body (`IPaymentGatewayStub.NotificationBody`, `StubNotification`), and
+  `GatewayCapabilities.VerifiesByReadingBack` lets a package that reads the object back call the stub.
 - `FakePaymentGateway`, an in-memory card and Pix gateway a billing engine's tests use instead of a company (UC-15).
   It validates every request as a gateway package does, refuses a card issued in Brazil outside BRL
   (`SetIssuerCountry`), answers scripted results (`Script`, `ScriptActedButUnknown`) or succeeds with generated ids,

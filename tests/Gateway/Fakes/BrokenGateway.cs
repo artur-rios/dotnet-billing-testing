@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ArturRios.Billing.Gateway;
 using Microsoft.Extensions.Logging;
 
@@ -110,8 +111,80 @@ public sealed class BrokenGateway(FakePaymentGateway fake, Breaks breaks, ILogge
         return breaks == Breaks.RemovesAnything ? GatewayResult<bool>.Succeeded(true) : Bend(result);
     }
 
-    public Task<NotificationResult> ReadNotificationAsync(GatewayNotification notification, DateTimeOffset now,
-        CancellationToken cancellationToken) => fake.ReadNotificationAsync(notification, now, cancellationToken);
+    public async Task<NotificationResult> ReadNotificationAsync(GatewayNotification notification, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (breaks == Breaks.CallsStubOnRead)
+        {
+            await fake.CheckCredentialsAsync(cancellationToken);
+        }
+
+        if (breaks == Breaks.CaseSensitiveHeaders &&
+            !notification.Headers.Keys.Contains(FakePaymentGateway.SignatureHeaderName, StringComparer.Ordinal))
+        {
+            return NotificationResult.Refused;
+        }
+
+        if (breaks is Breaks.IgnoresGarbage or Breaks.ThrowsOnGarbage && !IsJson(notification.Body))
+        {
+            return breaks == Breaks.IgnoresGarbage
+                ? NotificationResult.Ignored
+                : throw new JsonException("The body is not JSON.");
+        }
+
+        if (breaks == Breaks.IgnoresSignature)
+        {
+            notification = fake.SignedBody(notification.Body, now);
+        }
+
+        var result = await fake.ReadNotificationAsync(notification, now, cancellationToken);
+        if (breaks == Breaks.WideTolerance && result.Outcome == NotificationOutcomes.Refused)
+        {
+            foreach (var shifted in new[] { now.AddSeconds(2), now.AddSeconds(-2) })
+            {
+                var again = await fake.ReadNotificationAsync(notification, shifted, cancellationToken);
+                if (again.Outcome == NotificationOutcomes.Accepted)
+                {
+                    return again;
+                }
+            }
+        }
+
+        if (breaks == Breaks.RefusesUnmapped && result.Outcome == NotificationOutcomes.Ignored)
+        {
+            return NotificationResult.Refused;
+        }
+
+        return result.Event is { } read ? NotificationResult.Accepted(Bend(read)) : result;
+    }
+
+    private GatewayEvent Bend(GatewayEvent read) => breaks switch
+    {
+        Breaks.NewEventIds => new GatewayEvent($"evt_{Guid.NewGuid():N}", read.Type, read.ObjectId, read.OccurredAt,
+            read.Reference, read.DisputeId),
+        Breaks.WrongType when read.Type == GatewayEventTypes.RefundSucceeded => new GatewayEvent(read.EventId,
+            GatewayEventTypes.PaymentSucceeded, read.ObjectId, read.OccurredAt, read.Reference),
+        Breaks.DropsReference => new GatewayEvent(read.EventId, read.Type, read.ObjectId, read.OccurredAt, null,
+            read.DisputeId),
+        Breaks.SwapsDisputeId when read.DisputeId is not null => new GatewayEvent(read.EventId, read.Type,
+            read.ObjectId, read.OccurredAt, read.Reference, "dp_other"),
+        Breaks.MisnamesConfirmation when read.Type == GatewayEventTypes.MethodSaved => new GatewayEvent(read.EventId,
+            read.Type, "pm_instead_of_the_confirmation", read.OccurredAt, read.Reference),
+        _ => read
+    };
+
+    private static bool IsJson(string body)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
 
     private async Task Before(string reference, CancellationToken cancellationToken)
     {

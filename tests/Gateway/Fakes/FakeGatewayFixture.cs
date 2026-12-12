@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using ArturRios.Billing.Gateway;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -31,6 +32,16 @@ public sealed class FakeGatewayStub(FakePaymentGateway fake) : IPaymentGatewaySt
     ];
 
     public void SetIssuerCountry(string token, string country) => fake.SetIssuerCountry(token, country);
+
+    public string NotificationBody(StubNotification notification) => new JsonObject
+    {
+        ["id"] = notification.EventId,
+        ["type"] = notification.Kind,
+        ["object_id"] = notification.ObjectId,
+        ["reference"] = notification.Reference,
+        ["dispute_id"] = notification.DisputeId,
+        ["occurred_at"] = notification.OccurredAt.ToUnixTimeSeconds()
+    }.ToJsonString();
 
     public void Answer(GatewayOperations operation, GatewayStubAnswer answer)
     {
@@ -134,6 +145,18 @@ public enum Breaks
     OutcomeKnownOnFailure,
     ForgetsConfirmations,
     FindsNothing,
+    IgnoresSignature,
+    WideTolerance,
+    IgnoresGarbage,
+    ThrowsOnGarbage,
+    RefusesUnmapped,
+    CaseSensitiveHeaders,
+    NewEventIds,
+    CallsStubOnRead,
+    WrongType,
+    DropsReference,
+    SwapsDisputeId,
+    MisnamesConfirmation,
     ChargeStepWithoutPayment,
     SkipsValidation,
     UnknownIdsUnavailable,
@@ -167,7 +190,7 @@ public class FakeGatewayFixture : IPaymentGatewayFixture
 
     public IPaymentGatewayStub Stub => FakeStub;
 
-    public IWebhookSigner Signer => new Testing.Tests.Fakes.FakeSigner(NotificationSecret);
+    public IWebhookSigner Signer => new FakeGatewaySigner(Fake);
 
     public GatewayCapabilities Capabilities => new()
     {
@@ -176,10 +199,15 @@ public class FakeGatewayFixture : IPaymentGatewayFixture
         MethodInterfaces = Interfaces,
         PassesIdempotencyKeys = PassesKeys,
         NotificationTolerance = FakePaymentGateway.NotificationTolerance,
-        NotificationKinds =
-            [.. Enum.GetValues<GatewayEventTypes>().Select(type => new DocumentedNotificationKind(type.ToString(), type))],
-        UnmappedKind = "AccountUpdated"
+        NotificationKinds = Kinds,
+        UnmappedKind = "AccountUpdated",
+        VerifiesByReadingBack = ReadsBack
     };
+
+    protected virtual IReadOnlyList<DocumentedNotificationKind> Kinds =>
+        [.. Enum.GetValues<GatewayEventTypes>().Select(type => new DocumentedNotificationKind(type.ToString(), type))];
+
+    protected virtual bool ReadsBack => false;
 
     protected IPaymentGatewayFactory Factory { get; }
 
@@ -386,6 +414,89 @@ public sealed class CallingFactoryFixture : FakeGatewayFixture
             Fake.CheckCredentialsAsync(CancellationToken.None).GetAwaiter().GetResult();
             return GatewayResult<IPaymentGateway>.Declined(GatewayErrorCodes.CredentialsInvalid, "account is missing");
         }));
+}
+
+/// <summary>Signs as a <see cref="FakePaymentGateway"/> does, with its own secret.</summary>
+public sealed class FakeGatewaySigner(FakePaymentGateway fake) : IWebhookSigner
+{
+    public string SignatureHeaderName => FakePaymentGateway.SignatureHeaderName;
+
+    public IReadOnlyDictionary<string, string> Sign(string body, DateTimeOffset at) => fake.SignedBody(body, at).Headers;
+}
+
+public sealed class IgnoresSignatureFixture : FakeGatewayFixture
+{
+    protected override Breaks Breaks => Breaks.IgnoresSignature;
+}
+
+public sealed class WideToleranceFixture : FakeGatewayFixture
+{
+    protected override Breaks Breaks => Breaks.WideTolerance;
+}
+
+public sealed class IgnoresGarbageFixture : FakeGatewayFixture
+{
+    protected override Breaks Breaks => Breaks.IgnoresGarbage;
+}
+
+public sealed class ThrowsOnGarbageFixture : FakeGatewayFixture
+{
+    protected override Breaks Breaks => Breaks.ThrowsOnGarbage;
+}
+
+public sealed class RefusesUnmappedFixture : FakeGatewayFixture
+{
+    protected override Breaks Breaks => Breaks.RefusesUnmapped;
+}
+
+public sealed class CaseSensitiveHeadersFixture : FakeGatewayFixture
+{
+    protected override Breaks Breaks => Breaks.CaseSensitiveHeaders;
+}
+
+public sealed class NewEventIdsFixture : FakeGatewayFixture
+{
+    protected override Breaks Breaks => Breaks.NewEventIds;
+}
+
+public sealed class CallsStubOnReadFixture : FakeGatewayFixture
+{
+    protected override Breaks Breaks => Breaks.CallsStubOnRead;
+}
+
+/// <summary>Calls the company to read a notification, as its declaration says it may.</summary>
+public sealed class ReadsBackFixture : FakeGatewayFixture
+{
+    protected override Breaks Breaks => Breaks.CallsStubOnRead;
+
+    protected override bool ReadsBack => true;
+}
+
+public sealed class WrongTypeFixture : FakeGatewayFixture
+{
+    protected override Breaks Breaks => Breaks.WrongType;
+}
+
+public sealed class DropsReferenceFixture : FakeGatewayFixture
+{
+    protected override Breaks Breaks => Breaks.DropsReference;
+}
+
+public sealed class SwapsDisputeIdFixture : FakeGatewayFixture
+{
+    protected override Breaks Breaks => Breaks.SwapsDisputeId;
+}
+
+public sealed class MisnamesConfirmationFixture : FakeGatewayFixture
+{
+    protected override Breaks Breaks => Breaks.MisnamesConfirmation;
+}
+
+/// <summary>Declares one notification kind, neither a dispute nor a card-saving one.</summary>
+public sealed class FewKindsFixture : FakeGatewayFixture
+{
+    protected override IReadOnlyList<DocumentedNotificationKind> Kinds =>
+        [new("PaymentSucceeded", GatewayEventTypes.PaymentSucceeded)];
 }
 
 /// <summary>Declares card and Pix, but implements cards only.</summary>

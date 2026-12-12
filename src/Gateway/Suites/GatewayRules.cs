@@ -21,6 +21,10 @@ internal static class GatewayRules
 
     public const string Pix = "Core BR-38 (Pix)";
 
+    public const string Notification = "Core BR-39 (notification verification)";
+
+    public const string EventId = "Core BR-40 (event id)";
+
     public const string MethodInterfaces = "Core BR-41 (method interfaces)";
 
     public const string Currencies = "Core BR-43 (gateway currencies)";
@@ -28,4 +32,6 @@ internal static class GatewayRules
     public const string Settings = "Core BR-44 (gateway settings)";
 
     public const string Factory = "Core BR-45 (gateway factory)";
+
+    public const string EventObject = "Core BR-46 (event object)";
 }
