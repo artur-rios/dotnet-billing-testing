@@ -133,7 +133,7 @@ request is opened.
 | Milestone | Delivers | Depends on | Issues | Status |
 |---|---|---|---|---|
 | [M-01 — Foundation](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/104) | The repository, solution, test project, CI scripts, `yggdrasil.yml` and documentation site (IR-01 to IR-12). | — | 1 | 1 / 1 closed |
-| [M-02 — Plugging in](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/105) | A provider's test project can plug in — fixture, stub, signer and capability declaration — on the kit's helpers. | M-01 | 2 | 0 / 2 closed |
+| [M-02 — Plugging in](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/105) | A provider's test project can plug in — fixture, stub, signer and capability declaration — on the kit's helpers. | M-01 | 2 | 1 / 2 closed |
 | [M-03 — Operation checks](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/106) | The kit checks a provider's results, checkouts, subscription operations, portal and prices. | M-01, M-02 | 4 | 0 / 4 closed |
 | [M-04 — Webhook and security checks](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/107) | The kit checks webhook reading, the reference proof, and that no id or secret is logged. | M-01, M-02 | 3 | 0 / 3 closed |
 | [M-05 — Settings and billing off](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/108) | The kit checks settings and registration, and holds `NullBillingProvider` to billing off. | M-01, M-02 | 2 | 0 / 2 closed |
@@ -155,7 +155,7 @@ view.
 | Issue | Work | Spec | Status |
 |---|---|---|---|
 | [#2](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/2) | UC-01 — Plug a provider into the kit | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
-| [#3](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/3) | UC-11 — Provide the test helpers | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+| [#3](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/3) | UC-11 — Provide the test helpers | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | done |
 
 ### M-03 — Operation checks
 
