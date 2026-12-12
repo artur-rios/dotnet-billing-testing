@@ -38,13 +38,18 @@ folder each provider copies would drift just like the providers, so the owner ch
 - Ships the test helpers every provider would otherwise write: a programmable `HttpMessageHandler` a
   provider can build its stub on, a log capture that fails on ids and secrets, and a fixed clock.
 - Holds `NullBillingProvider` to the expectations for billing off.
+- Does the same for **payment gateways** (`ArturRios.Billing.Gateway`): gateway suites, a gateway fixture,
+  stub and capability declaration, so every gateway package (Stripe's first) is held to the gateway
+  contract's results, refusals, the Brazilian-card currency rule, idempotency keys and notifications.
+- Ships **`FakePaymentGateway`**, an in-memory, scripted gateway that records its calls and signs its
+  notifications, for billing engines such as Moneta to test against without a company.
 
 ## What It Doesn't Do
 
 - Test a provider's own mapping to its API beyond what the contract defines: those tests stay in each
   provider's repository.
-- Call a real provider. The kit runs against stubs only.
-- Depend on a provider package. Providers depend on the kit, from their test projects only.
+- Call a real provider or company. The kit runs against stubs and fakes only.
+- Depend on a provider or gateway package. They depend on the kit, from their test projects only.
 
 ## How Success Is Measured
 

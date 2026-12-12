@@ -7,7 +7,8 @@ C# on .NET 10 (`net10.0`), matching `ArturRios.Billing` and the other `ArturRios
 ## Application Type
 
 A test library, shipped as one NuGet package, `ArturRios.Billing.Testing`, which references
-`ArturRios.Billing`. A provider references it from its test project only. Its tests are abstract xUnit
+`ArturRios.Billing` and `ArturRios.Billing.Gateway`. A provider or gateway package references it from
+its test project only; a billing engine's tests reference it for `FakePaymentGateway`. Its tests are abstract xUnit
 test classes that a provider's test project derives from.
 
 ## Data Storage

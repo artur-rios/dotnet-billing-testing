@@ -20,14 +20,17 @@ The kit covers:
   checkouts, subscription operations, the portal and prices, webhook reading, the reference proof,
   settings and registration, logging hygiene, and billing off;
 - the **test helpers** a provider would otherwise write: a programmable HTTP handler, a log capture
-  and a fixed clock.
+  and a fixed clock;
+- the same for **payment gateways** (`ArturRios.Billing.Gateway`): gateway suites, a gateway fixture,
+  stub and capability declaration, and the checks of every gateway rule a package could break;
+- **`FakePaymentGateway`**, an in-memory gateway for billing engines' tests.
 
 It deliberately does not:
 
 - test a provider's own mapping to its API beyond what the contract defines — those tests stay in each
   provider's repository;
-- call a real provider — the kit runs against stubs only;
-- depend on a provider package — providers depend on the kit, from their test projects only.
+- call a real provider or company — the kit runs against stubs and fakes only;
+- depend on a provider or gateway package — they depend on the kit, from their test projects only.
 
 ### 1.3 Definitions and Acronyms
 
@@ -60,6 +63,11 @@ one may log a subscription id. An app can only switch provider by changing a pac
 if every provider agrees on every outcome, state and webhook reading the contract defines. A folder of
 contract tests copied into each provider would drift just as the providers would, so the owner chose a
 separate package that every provider references.
+
+On 2026-12-12 the family gained a second contract, `IPaymentGateway`, for Moneta, a billing engine
+that charges through payment companies (Stripe first; Pagar.me, PagBank and PayPal later). The same
+risk applies: a gateway that answers Unavailable for a decline would make Moneta fall back to another
+company and charge a customer twice over. And Moneta's own tests need a company that is not one.
 
 ---
 
@@ -104,6 +112,12 @@ C4Context
     Rel(runner, provider, "References")
     Rel(kit, provider, "Exercises through IBillingProvider")
     Rel(kit, core, "References")
+    System_Ext(gw, "ArturRios.Billing.Gateway", "The gateway contract under test")
+    System_Ext(gwp, "Gateway package", "Stripe's first, implementing IPaymentGateway")
+    System_Ext(engine, "Billing engine tests", "Moneta's, using FakePaymentGateway")
+    Rel(kit, gw, "References")
+    Rel(kit, gwp, "Exercises through IPaymentGateway")
+    Rel(engine, kit, "Uses the fake gateway")
 ```
 
 ---
@@ -123,6 +137,10 @@ C4Context
 | F-09 | Logging hygiene | No id, reference, key, secret or body in any log line. |
 | F-10 | Billing-off conformance | `NullBillingProvider` behaves as billing off. |
 | F-11 | Test helpers | Programmable HTTP handler, log capture and fixed clock. |
+| F-12 | Gateway plug-in | The gateway fixture, stub, answers, operations and capability declaration a gateway package implements. |
+| F-13 | Gateway operation conformance | Results, refusals, the Brazilian-card currency rule, idempotency keys, confirmation modes, Pix, credentials, settings and logging, for every gateway package. |
+| F-14 | Gateway notification conformance | Verified, neutral notifications: accepted, refused or ignored as the contract says. |
+| F-15 | Fake gateway | `FakePaymentGateway`: in memory, scripted, recording, signing, and passing the kit's own gateway suites. |
 
 ---
 
@@ -162,7 +180,7 @@ every capability. This section is therefore omitted.
 
 ## 9. Constraints
 
-- The kit references `ArturRios.Billing` and no provider package; providers reference the kit only from
+- The kit references `ArturRios.Billing` and `ArturRios.Billing.Gateway` and no provider or gateway package; providers reference the kit only from
   their test projects. The platform is defined in the
   [Technology Stack Document](Technology%20Stack%20Document.md).
 - The kit's versions move on their own, independently of `ArturRios.Billing`'s; each release states
@@ -181,4 +199,6 @@ every capability. This section is therefore omitted.
 - The Paddle, Polar and Stripe packages each derive the suites and pass them; Stripe under both merchant
   models.
 - A failing check's message names the contract rule (`BR-xx` of `ArturRios.Billing`) the provider broke.
+- `ArturRios.Billing.Stripe.Gateway` derives both gateway suites and passes them.
+- `FakePaymentGateway` passes the kit's own gateway suites, and Moneta's tests run on it.
 - `0.1.0` is listed on nuget.org.

@@ -31,7 +31,7 @@ duplicated.
 
 The kit is one class library, packed as one NuGet package, with one test project beside it — the layout
 of the owner's other `ArturRios.*` libraries, copied from `dotnet-jwt`. The foundation establishes the
-solution, the package metadata, the reference to `ArturRios.Billing`, the test project with its
+solution, the package metadata, the references to `ArturRios.Billing` and `ArturRios.Billing.Gateway`, the test project with its
 category rules, the CI scripts and pipeline file, the release flow, and the documentation site. Every use
 case adds types to this one package and tests to this one test project.
 
@@ -69,9 +69,10 @@ dotnet-billing-testing/
 │   ├── ArturRios.Billing.Testing.csproj
 │   ├── Suites/
 │   ├── Extensibility/
-│   └── Helpers/
+│   ├── Helpers/
+│   └── Gateway/                                  (Suites/, Extensibility/, Fake/)
 ├── tests/
-│   └── ArturRios.Billing.Testing.Tests.csproj   (+ Fakes/, Suites/, Extensibility/, Helpers/)
+│   └── ArturRios.Billing.Testing.Tests.csproj   (+ Fakes/, Suites/, Extensibility/, Helpers/, Gateway/)
 ├── ci/
 │   ├── test.sh
 │   ├── coverage.sh
@@ -98,7 +99,7 @@ dotnet-billing-testing/
 | --- | --- |
 | IR-01 | The repository shall follow the layout of §2.3: the solution and the package project in `src/`, the test project in `tests/`, the CI scripts in `ci/`. |
 | IR-02 | The package project shall target the platform of the [Technology Stack Document](Technology%20Stack%20Document.md), with nullable reference types on and an XML documentation file generated and packed. |
-| IR-03 | The package shall have the id `ArturRios.Billing.Testing`, reference `ArturRios.Billing` and the run-time libraries of the Technology Stack Document, and reference no provider package. |
+| IR-03 | The package shall have the id `ArturRios.Billing.Testing`, reference `ArturRios.Billing`, `ArturRios.Billing.Gateway` and the run-time libraries of the Technology Stack Document, and reference no provider or gateway package. |
 | IR-04 | The test project shall reference the package project and the test tooling of the Technology Stack Document, and every test in it shall carry a `Category` trait. |
 | IR-05 | `ci/test.sh` shall restore, verify formatting with `dotnet format --verify-no-changes`, build in Release, and fail when any test has no `Category` trait. |
 | IR-06 | `ci/coverage.sh` shall run every test once with coverage collected, fail when any test is skipped, and produce the HTML coverage report. |
