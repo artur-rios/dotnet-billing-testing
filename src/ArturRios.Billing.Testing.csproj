@@ -17,7 +17,7 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>billing;payment gateway;conformance;contract tests;testing;xunit;dotnet</PackageTags>
     <RepositoryUrl>https://github.com/artur-rios/dotnet-billing-testing</RepositoryUrl>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\README.md" Pack="true" PackagePath="" />
