@@ -162,6 +162,6 @@ dotnet test src/ArturRios.Billing.Testing.sln
 | Unit | `dotnet test src/ArturRios.Billing.Testing.sln --filter "Category=Unit"` |
 | Everything, with coverage (as CI) | `ci/coverage.sh` |
 
-Every test carries `[Trait("Category", "Unit")]`; CI's `test` check fails on a test with no category,
-and its `coverage` check fails if any test is skipped. No coverage threshold is set: every test must run
+Every test carries `[Trait("Category", "Unit")]`; CI's `coverage` check fails on a test with no category
+and on any skipped test. No coverage threshold is set: every test must run
 and pass.

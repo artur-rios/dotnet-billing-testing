@@ -101,11 +101,11 @@ dotnet-billing-testing/
 | IR-02 | The package project shall target the platform of the [Technology Stack Document](Technology%20Stack%20Document.md), with nullable reference types on and an XML documentation file generated and packed. |
 | IR-03 | The package shall have the id `ArturRios.Billing.Testing`, reference `ArturRios.Billing`, `ArturRios.Billing.Gateway` and the run-time libraries of the Technology Stack Document, and reference no provider or gateway package. |
 | IR-04 | The test project shall reference the package project and the test tooling of the Technology Stack Document, and every test in it shall carry a `Category` trait. |
-| IR-05 | `ci/test.sh` shall restore, verify formatting with `dotnet format --verify-no-changes`, build in Release, and fail when any test has no `Category` trait. |
+| IR-05 | `ci/test.sh` shall restore, verify formatting with `dotnet format --verify-no-changes`, build in Release, and fail when any test has no `Category` trait. The `coverage` check runs it first; it runs no test itself. |
 | IR-06 | `ci/coverage.sh` shall run every test once with coverage collected, fail when any test is skipped, and produce the HTML coverage report. |
 | IR-07 | `ci/pack.sh` shall pack the package with the version taken from the owner's release tag, and fail when the project's `<Version>` differs from it. |
 | IR-08 | `ci/branch-policy.sh` shall fail a `release/x.y.z` pull request into `main` whose `<Version>` is not `x.y.z`. |
-| IR-09 | `yggdrasil.yml` shall declare the `test` and `coverage` checks, the branch policy, the docs deployment fed by `coverage`, and the `publish.nuget` step, in the CI image of the Technology Stack Document. |
+| IR-09 | `yggdrasil.yml` shall declare the `coverage` check alone, which runs `ci/test.sh` before the tests (there is no separate `test` check, as in `dotnet-jwt`), the branch policy, the docs deployment fed by `coverage`, and the `publish.nuget` step, in the CI image of the Technology Stack Document. |
 | IR-10 | The repository shall carry `CHANGELOG.md` in Keep a Changelog form, `CONTRIBUTING.md` with the release flow, `LICENSE` (Artur Rios Attribution License), `.editorconfig` and `renovate.json`, as `dotnet-jwt` does. |
 | IR-11 | A Hugo documentation site under `docs/` shall document the kit's use and serve the coverage report at `/coverage-report/`. |
 | IR-12 | The empty test project shall build and `dotnet test src/ArturRios.Billing.Testing.sln` shall pass on a clean clone. |
@@ -159,8 +159,7 @@ catalog is the owner's step.
 
 | Stage | Trigger | What it does |
 | --- | --- | --- |
-| `test` | Every pull request | `ci/test.sh`: restore, format check, Release build, category check. |
-| `coverage` | Every pull request | `ci/coverage.sh`: every test once with coverage; no skipped test; HTML report. |
+| `coverage` | Every pull request | `ci/coverage.sh`: first `ci/test.sh` (restore, format check, Release build, category check), then every test once with coverage; no skipped test; HTML report. There is no separate `test` check. |
 | Branch policy | Pull requests | Yggdrasil's common branching rules, plus `ci/branch-policy.sh` on `release/x.y.z` into `main`. |
 | Docs deploy | Merges, as configured in the catalog | Builds the Hugo site with the `coverage` report inside it. |
 | `publish.nuget` | The owner's annotated version tag on `main` | `ci/pack.sh` packs with the tag's version; the package is pushed to nuget.org. |
