@@ -1,9 +1,4 @@
-using System.Collections.Concurrent;
-using System.Runtime.ExceptionServices;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Xunit;
-using Xunit.Sdk;
 
 namespace ArturRios.Billing.Testing;
 
@@ -22,7 +17,7 @@ namespace ArturRios.Billing.Testing;
 public abstract class ConformanceSuite<TFixture> where TFixture : IBillingProviderFixture, new()
 {
     /// <summary>The time every check's clock starts at: 2026-01-15 12:00:00 UTC.</summary>
-    public static DateTimeOffset KitNow { get; } = new(2026, 1, 15, 12, 0, 0, TimeSpan.Zero);
+    public static DateTimeOffset KitNow => CheckLifecycle.KitNow;
 
     /// <summary>
     /// Runs one check against a provider under test built for it alone: a fresh fixture, fixed clock and log capture,
@@ -39,42 +34,17 @@ public abstract class ConformanceSuite<TFixture> where TFixture : IBillingProvid
     {
         ArgumentNullException.ThrowIfNull(check);
         var fixture = new TFixture();
-        var faults = fixture.Capabilities?.Validate() ?? ["is missing"];
-        if (faults.Count > 0)
-        {
-            Fail(KitRules.CapabilityDeclaration, "a valid capability declaration",
-                $"the declaration {string.Join("; it ", faults)}");
-        }
+        CheckLifecycle.Validate(fixture.Capabilities?.Validate(), KitRules.CapabilityDeclaration);
 
-        var clock = new FixedClock(KitNow);
-        var logs = new LogCapture();
-        var prefix = $"KIT_{Guid.NewGuid():N}"[..12].ToUpperInvariant();
-        var settings = new Dictionary<string, string>(
-            fixture.Settings(prefix, ConformanceCatalog.Default) ?? new Dictionary<string, string>(),
-            StringComparer.Ordinal);
-        var bypasses = new ConcurrentQueue<string>();
+        var lifecycle = new CheckLifecycle();
+        var settings = CheckLifecycle.Copy(fixture.Settings(lifecycle.Prefix, ConformanceCatalog.Default));
+        await using var services = lifecycle.Build(collection => fixture.Register(collection,
+            name => settings.GetValueOrDefault(name), lifecycle.Prefix, ReferenceProofOptions.Default),
+            KitRules.Registration);
+        var context = new CheckContext(fixture, CheckLifecycle.Resolve<IBillingProvider>(services, KitRules.Registration),
+            lifecycle.Clock, lifecycle.Logs, lifecycle.Prefix, settings, services);
 
-        await using var services = Build(fixture, prefix, settings, clock, logs, bypasses);
-        var context = new CheckContext(fixture, Resolve(services), clock, logs, prefix, settings, services);
-
-        ExceptionDispatchInfo? failure = null;
-        try
-        {
-            await check(context);
-        }
-        catch (Exception exception)
-        {
-            failure = ExceptionDispatchInfo.Capture(exception);
-        }
-
-        if (!bypasses.IsEmpty)
-        {
-            Fail(KitRules.StubsOnly, "every request of the provider to reach the fixture's stub",
-                $"it sent {string.Join(", ", bypasses)} around it" +
-                (failure is null ? "" : $"; the check also failed: {failure.SourceException.Message}"));
-        }
-
-        failure?.Throw();
+        await lifecycle.RunAsync(() => check(context));
     }
 
     /// <summary>Fails the check, naming the rule it enforces, what it expected and what happened.</summary>
@@ -82,7 +52,7 @@ public abstract class ConformanceSuite<TFixture> where TFixture : IBillingProvid
     /// <param name="expected">What the rule expects.</param>
     /// <param name="actual">What the provider did.</param>
     protected static void Fail(string rule, string expected, string actual) =>
-        throw Failure(rule, expected, actual);
+        throw CheckLifecycle.Failure(rule, expected, actual);
 
     /// <summary>
     /// Fails the check, naming the catalog code, when the provider refused a call because its settings do not map the
@@ -101,42 +71,5 @@ public abstract class ConformanceSuite<TFixture> where TFixture : IBillingProvid
             Fail(KitRules.Catalog, $"the fixture's settings to map the catalog code '{catalogCode}'",
                 $"the provider refused it with {result.ErrorCode}");
         }
-    }
-
-    private static ServiceProvider Build(TFixture fixture, string prefix, Dictionary<string, string> settings,
-        FixedClock clock, LogCapture logs, ConcurrentQueue<string> bypasses)
-    {
-        var services = new ServiceCollection();
-        services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(logs));
-        services.AddSingleton<TimeProvider>(clock);
-        services.ConfigureHttpClientDefaults(client =>
-            client.ConfigurePrimaryHttpMessageHandler(() => new StubsOnlyGuard(bypasses)));
-        try
-        {
-            fixture.Register(services, name => settings.GetValueOrDefault(name), prefix,
-                ReferenceProofOptions.Default);
-        }
-        catch (Exception exception)
-        {
-            throw Failure(KitRules.Registration, "the fixture to register its provider from the settings it gave",
-                $"registering threw {exception.GetType().Name}: {exception.Message}");
-        }
-
-        return services.BuildServiceProvider();
-    }
-
-    private static FailException Failure(string rule, string expected, string actual) =>
-        FailException.ForFailure($"{rule}: expected {expected}, but {actual}.");
-
-    private static IBillingProvider Resolve(ServiceProvider services)
-    {
-        var provider = services.GetService<IBillingProvider>();
-        if (provider is null)
-        {
-            Fail(KitRules.Registration, $"the fixture to register an {nameof(IBillingProvider)}",
-                "it registered none");
-        }
-
-        return provider!;
     }
 }

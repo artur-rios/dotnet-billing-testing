@@ -1,0 +1,85 @@
+using System.Collections.Concurrent;
+using System.Runtime.ExceptionServices;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Xunit.Sdk;
+
+namespace ArturRios.Billing.Testing;
+
+/// <summary>
+/// What every check of every suite shares: the fixed start time, a fresh kit prefix, services with the log capture,
+/// the clock and the stubs-only guard installed, and the rule that a request around the stub fails the check.
+/// </summary>
+internal sealed class CheckLifecycle
+{
+    public static readonly DateTimeOffset KitNow = new(2026, 1, 15, 12, 0, 0, TimeSpan.Zero);
+
+    private readonly ConcurrentQueue<string> _bypasses = new();
+
+    public FixedClock Clock { get; } = new(KitNow);
+
+    public LogCapture Logs { get; } = new();
+
+    public string Prefix { get; } = $"KIT_{Guid.NewGuid():N}"[..12].ToUpperInvariant();
+
+    public static FailException Failure(string rule, string expected, string actual) =>
+        FailException.ForFailure($"{rule}: expected {expected}, but {actual}.");
+
+    public static void Validate(IReadOnlyList<string>? faults, string rule)
+    {
+        faults ??= ["is missing"];
+        if (faults.Count > 0)
+        {
+            throw Failure(rule, "a valid capability declaration", $"the declaration {string.Join("; it ", faults)}");
+        }
+    }
+
+    public static Dictionary<string, string> Copy(IReadOnlyDictionary<string, string>? settings) =>
+        new(settings ?? new Dictionary<string, string>(), StringComparer.Ordinal);
+
+    public ServiceProvider Build(Action<IServiceCollection> register, string registrationRule)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(Logs));
+        services.AddSingleton<TimeProvider>(Clock);
+        services.ConfigureHttpClientDefaults(client =>
+            client.ConfigurePrimaryHttpMessageHandler(() => new StubsOnlyGuard(_bypasses)));
+        try
+        {
+            register(services);
+        }
+        catch (Exception exception)
+        {
+            throw Failure(registrationRule, "the fixture to register from the settings it gave",
+                $"registering threw {exception.GetType().Name}: {exception.Message}");
+        }
+
+        return services.BuildServiceProvider();
+    }
+
+    public static T Resolve<T>(ServiceProvider services, string registrationRule) where T : class =>
+        services.GetService<T>() ?? throw Failure(registrationRule,
+            $"the fixture to register an {typeof(T).Name}", "it registered none");
+
+    public async Task RunAsync(Func<Task> check)
+    {
+        ExceptionDispatchInfo? failure = null;
+        try
+        {
+            await check();
+        }
+        catch (Exception exception)
+        {
+            failure = ExceptionDispatchInfo.Capture(exception);
+        }
+
+        if (!_bypasses.IsEmpty)
+        {
+            throw Failure(KitRules.StubsOnly, "every request to reach the fixture's stub",
+                $"one was sent around it: {string.Join(", ", _bypasses)}" +
+                (failure is null ? "" : $"; the check also failed: {failure.SourceException.Message}"));
+        }
+
+        failure?.Throw();
+    }
+}
