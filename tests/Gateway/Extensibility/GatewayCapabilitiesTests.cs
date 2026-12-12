@@ -28,6 +28,16 @@ public class GatewayCapabilitiesTests
     }
 
     [Fact]
+    public void GivenADeclarationSilentOnCardEntry_WhenItIsRead_ThenCardEntryCallsTheCompany()
+    {
+        // When
+        var capabilities = Valid();
+
+        // Then
+        Assert.False(capabilities.PreparesCardEntryLocally);
+    }
+
+    [Fact]
     public void GivenNoCurrency_WhenItIsValidated_ThenTheFaultSaysSo()
     {
         // Given

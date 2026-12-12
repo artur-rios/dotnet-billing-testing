@@ -57,7 +57,11 @@ public class PaymentGatewayConformanceTests
         { "Core BR-31", "Succeeded with true when the stub accepts them", () => Over<SuccessWithoutValueFixture>().CredentialsAreCheckedAtTheCompany() },
         { "Core BR-41", "to implement IPixGateway, as declared", () => Over<UndeclaredInterfaceFixture>().PixChargesCarryAPayloadAndTheirExpiry() },
         { "Core BR-41", "to implement ICardGateway, as declared", () => Over<MissingCardFixture>().ConfirmedCardsAnswerWhatTheirModeAsked() },
-        { "Core BR-45", "with no call to the stub", () => Over<CallingFactoryFixture>().TheFactoryCreatesGatewaysFromCredentials() }
+        { "Core BR-45", "with no call to the stub", () => Over<CallingFactoryFixture>().TheFactoryCreatesGatewaysFromCredentials() },
+        { "Core BR-31", "PrepareCardEntry to answer Declined", () => Over<UndeclaredLocalCardEntryFixture>().EveryOperationAnswersDeclinedWithTheStubsCode() },
+        { "Core BR-32", "PrepareCardEntry to answer Unavailable", () => Over<UndeclaredLocalCardEntryFixture>().EveryOperationAnswersUnavailableWhenTheCompanyFails() },
+        { "Kit BR-24", "the stub received PrepareCardEntry", () => Over<CallingCardEntryFixture>().CardEntryPreparedLocallyNeverReachesTheStub() },
+        { "Kit BR-24", "Company = another", () => Over<LocalCardEntryForAnotherCompanyFixture>().CardEntryPreparedLocallyNeverReachesTheStub() }
     };
 
     [Theory]
@@ -77,7 +81,8 @@ public class PaymentGatewayConformanceTests
     private static readonly Dictionary<string, Type> PartialGateways = new()
     {
         ["card only, in BRL, passing no key"] = typeof(PaymentGatewayConformanceOver<CardOnlyGatewayFixture>),
-        ["Pix only"] = typeof(PaymentGatewayConformanceOver<PixOnlyGatewayFixture>)
+        ["Pix only"] = typeof(PaymentGatewayConformanceOver<PixOnlyGatewayFixture>),
+        ["card entry prepared locally"] = typeof(PaymentGatewayConformanceOver<LocalCardEntryFixture>)
     };
 
     public static TheoryData<string, string> PartialGatewayChecks

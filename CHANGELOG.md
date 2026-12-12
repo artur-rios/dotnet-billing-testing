@@ -7,6 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-12
+
+References `ArturRios.Billing` 0.1.0 and `ArturRios.Billing.Gateway` 0.1.0.
+
+### Added
+
+- `GatewayCapabilities.PreparesCardEntryLocally` declares a gateway that prepares card entry without calling the
+  company, as Stripe's Payment Element allows. The decline and failure checks then leave card entry out, and a new
+  check, `CardEntryPreparedLocallyNeverReachesTheStub`, asserts card entry answers Succeeded with no stub call
+  whatever the stub is programmed to answer.
+
 ## [0.1.0] - 2026-12-12
 
 References `ArturRios.Billing` 0.1.0 and `ArturRios.Billing.Gateway` 0.1.0.
@@ -62,5 +73,6 @@ References `ArturRios.Billing` 0.1.0 and `ArturRios.Billing.Gateway` 0.1.0.
     (`CapturedLog`);
   - `FixedClock`, a `TimeProvider` whose `now` the test sets and moves, and which never reads the system clock.
 
-[Unreleased]: https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/compare/0.1.0...develop
+[Unreleased]: https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/compare/0.2.0...develop
+[0.2.0]: https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/compare/0.1.0...0.2.0
 [0.1.0]: https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/src/tag/0.1.0
