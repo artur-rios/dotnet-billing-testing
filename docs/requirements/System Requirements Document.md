@@ -217,7 +217,7 @@ graph LR
 | ID | Requirement |
 | --- | --- |
 | FR-GP-01 | The system shall provide two abstract conformance suites for gateway packages, `PaymentGatewayConformance<TFixture>` (§3.13) and `GatewayNotificationConformance<TFixture>` (§3.14), generic over the gateway's fixture type, for a gateway package's test project to derive from. |
-| FR-GP-02 | The system shall define `IPaymentGatewayFixture`, through which the gateway package registers its gateway under test into a service collection from a settings reader and the kit prefix, and supplies its settings, notification secret, stub, signer and capability declaration; it has a parameterless constructor. |
+| FR-GP-02 | The system shall define `IPaymentGatewayFixture`, through which the gateway package registers its gateway under test into a service collection from a settings reader and the kit prefix, and supplies its settings, the credentials its factory takes, its notification secret, stub, signer and capability declaration; it has a parameterless constructor. |
 | FR-GP-03 | The system shall define `IPaymentGatewayStub`, which the kit programs only with neutral `GatewayStubAnswer`s per `GatewayOperations` value, and which reports every `GatewayStubCall` it received: the operation, the idempotency key the company would have seen, and whether money would have moved. |
 | FR-GP-04 | The system shall define `GatewayStubAnswer` with exactly the cases Succeeded (with the payment Pending or Succeeded), Declined (with a company code), NeedsCustomer, NotFound, ServerError, Timeout, NetworkFailure and Undocumented, and a way to set the issuing country of the card an entry token or method token names. |
 | FR-GP-05 | The system shall define `GatewayOperations` with exactly the values CheckCredentials, PrepareCardEntry, ConfirmCard, ChargeSavedMethod, StartPixPayment, Refund, GetPayment, RemoveSavedMethod and ReadNotification. |
@@ -248,6 +248,7 @@ graph LR
 | FR-GK-13 | The system shall check that the gateway under test implements exactly the method interfaces its declaration lists. |
 | FR-GK-14 | The system shall check that the gateway's settings are read under the kit prefix, that a missing setting fails registration naming the setting and never its value, and that registering makes no call to the stub. |
 | FR-GK-15 | The system shall check that no log line written during a gateway check contains a token, key, secret, reference, body or card detail the kit used. |
+| FR-GK-16 | The system shall check that the package's `IPaymentGatewayFactory` names the declared company, creates from the fixture's credentials a gateway that answers the stub like the registered one, and answers Declined with `billing.credentials_invalid` — naming the field, never its value, with no call to the stub — for each credential field left out or emptied. |
 
 ### 3.14 Gateway Notification Checks (GW)
 
@@ -275,6 +276,7 @@ graph LR
 | FR-FG-08 | `FakePaymentGateway.Notify(type, objectId, reference, at)` shall return a `GatewayNotification` signed with the fake's own secret, which its `ReadNotificationAsync` verifies within 300 seconds of `now`. |
 | FR-FG-09 | Two `FakePaymentGateway` instances shall share no state, so a billing engine can test fallback between two companies. |
 | FR-FG-10 | The kit's own tests shall run both gateway suites against `FakePaymentGateway`, which passes them. |
+| FR-FG-11 | The system shall provide `FakePaymentGatewayFactory`, an `IPaymentGatewayFactory` for a given company whose `Create` returns the same `FakePaymentGateway` for the same credentials, so a test scripts the gateway the engine creates; its one credential field is `account`. |
 
 ---
 
@@ -351,7 +353,7 @@ The names below are the kit's public .NET API; the namespace is `ArturRios.Billi
 | `CheckoutConformance<TFixture>` | Checks of §3.3. | FR-PL-01, FR-CK-01 – FR-CK-13 |
 | `SubscriptionConformance<TFixture>` | Checks of §3.4. | FR-PL-01, FR-SU-01 – FR-SU-09 |
 | `PortalAndPriceConformance<TFixture>` | Checks of §3.5. | FR-PL-01, FR-PP-01 – FR-PP-03 |
-| `PaymentGatewayConformance<TFixture>` | Checks of §3.13 for a gateway package. | FR-GP-01, FR-GK-01 – FR-GK-15 |
+| `PaymentGatewayConformance<TFixture>` | Checks of §3.13 for a gateway package. | FR-GP-01, FR-GK-01 – FR-GK-16 |
 | `GatewayNotificationConformance<TFixture>` | Checks of §3.14 for a gateway package. | FR-GP-01, FR-GW-01 – FR-GW-07 |
 | `WebhookConformance<TFixture>` | Checks of §3.6. | FR-PL-01, FR-WH-01 – FR-WH-10 |
 | `ReferenceProofConformance<TFixture>` | Checks of §3.7. | FR-PL-01, FR-RF-01 – FR-RF-06 |
@@ -369,11 +371,12 @@ The names below are the kit's public .NET API; the namespace is `ArturRios.Billi
 | `ProviderCapabilities` | The capability declaration record, with `Validate()`. | FR-PL-05, FR-PL-06 |
 | `StubAnswer`, `StubCall`, `ProviderOperations` | The neutral programming vocabulary. | FR-PL-03 |
 | `ConformanceCatalog` | The catalog codes. | FR-PL-08 |
-| `IPaymentGatewayFixture` | `Register(services, read, prefix)`; `Settings(prefix)`; `NotificationSecret`; `Stub`; `Signer`; `Capabilities`. Has a parameterless constructor. | FR-GP-02 |
+| `IPaymentGatewayFixture` | `Register(services, read, prefix)`; `Settings(prefix)`; `Credentials`; `NotificationSecret`; `Stub`; `Signer`; `Capabilities`. Has a parameterless constructor. | FR-GP-02 |
 | `IPaymentGatewayStub` | `Answer(GatewayOperations, GatewayStubAnswer)`; `SetIssuerCountry(token, country)`; `Calls`; builders for a notification body of a given kind. | FR-GP-03, FR-GP-04 |
 | `GatewayStubAnswer`, `GatewayStubCall`, `GatewayOperations` | The neutral gateway programming vocabulary. | FR-GP-03 – FR-GP-05 |
 | `GatewayCapabilities` | The gateway capability declaration, with `Validate()`. | FR-GP-06, FR-GP-07 |
 | `FakePaymentGateway` | `Script<T>`, `Calls`, `SetIssuerCountry`, `Notify`, plus every member of `IPaymentGateway`, `ICardGateway` and `IPixGateway`. | FR-FG-01 – FR-FG-10 |
+| `FakePaymentGatewayFactory` | `IPaymentGatewayFactory` over fakes, one per credentials set. | FR-FG-11 |
 
 ### 5.3 Helpers
 
@@ -446,9 +449,9 @@ Nothing survives the check: the fixture, stub, service provider and log capture 
 | F-10 Billing-off conformance | FR-NB-01 through FR-NB-03 |
 | F-11 Test helpers | FR-HL-01 through FR-HL-05 |
 | F-12 Gateway plug-in | FR-GP-01 through FR-GP-12 |
-| F-13 Gateway operation conformance | FR-GK-01 through FR-GK-15 |
+| F-13 Gateway operation conformance | FR-GK-01 through FR-GK-16 |
 | F-14 Gateway notification conformance | FR-GW-01 through FR-GW-07 |
-| F-15 Fake gateway | FR-FG-01 through FR-FG-10 |
+| F-15 Fake gateway | FR-FG-01 through FR-FG-11 |
 
 | Business Rule | Realized by |
 | --- | --- |
@@ -485,6 +488,7 @@ Nothing survives the check: the fixture, stub, service provider and log capture 
 | BR-31 | FR-GK-15 |
 | BR-32 | FR-FG-01 through FR-FG-10 |
 | BR-33 | FR-PL-05, FR-PP-02, FR-PP-03 |
+| BR-34 | FR-GK-16, FR-FG-11 |
 
 Area codes: PL provider plug-in · RS billing results · CK checkouts · SU subscription operations ·
 PP portal and prices · WH webhook reading · RF reference proof · ST settings and registration ·

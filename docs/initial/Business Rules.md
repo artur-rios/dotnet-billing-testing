@@ -67,6 +67,7 @@ These are the rules of the kit itself: how a provider plugs in, and what each ch
 | BR-31 | No log line written during a gateway check may contain a token, key, secret, reference, body or card detail the kit used. | The core's BR-35 and its logging prohibition. |
 | BR-32 | The kit ships `FakePaymentGateway`, an in-memory gateway with a configurable company and currencies, scripted outcomes, recorded calls and signed notifications, which passes the kit's own gateway suites; several run side by side. | Moneta's tests need a company that is not a company, and two of them to test fallback (Moneta's BR-11). |
 | BR-33 | A price must carry an amount in every currency the provider declares, at least one, and never two in the same currency. | The core's BR-42. |
+| BR-34 | A gateway package's factory must create, from the fixture's credentials, a gateway of its own company that behaves as the registered one, and must refuse a missing or malformed credential field with `billing.credentials_invalid`, naming the field and never its value, before any call to the stub; the fake gateway has a factory too. | The core's BR-45: Moneta creates one gateway per seller account. |
 
 ## Validation Constraints
 
