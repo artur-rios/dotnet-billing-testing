@@ -10,9 +10,8 @@ It holds **payment gateways** (`ArturRios.Billing.Gateway`'s `IPaymentGateway`) 
 same way, and ships **`FakePaymentGateway`**, an in-memory gateway a billing engine such as Moneta tests
 against instead of a payment company.
 
-> **Status:** specification complete, implementation not started. There is no code yet: this
-> repository holds the specification, and `ArturRios.Billing.Testing` is not on nuget.org until
-> its first release, `0.1.0`.
+> **Status:** in development. The repository's scaffold is in place (M-01); the kit's use cases are
+> being built, and `ArturRios.Billing.Testing` is not on nuget.org until its first release, `0.1.0`.
 
 ## What it does
 
@@ -133,7 +132,7 @@ request is opened.
 
 | Milestone | Delivers | Depends on | Issues | Status |
 |---|---|---|---|---|
-| [M-01 — Foundation](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/104) | The repository, solution, test project, CI scripts, `yggdrasil.yml` and documentation site (IR-01 to IR-12). | — | 1 | 0 / 1 closed |
+| [M-01 — Foundation](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/104) | The repository, solution, test project, CI scripts, `yggdrasil.yml` and documentation site (IR-01 to IR-12). | — | 1 | 1 / 1 closed |
 | [M-02 — Plugging in](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/105) | A provider's test project can plug in — fixture, stub, signer and capability declaration — on the kit's helpers. | M-01 | 2 | 0 / 2 closed |
 | [M-03 — Operation checks](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/106) | The kit checks a provider's results, checkouts, subscription operations, portal and prices. | M-01, M-02 | 4 | 0 / 4 closed |
 | [M-04 — Webhook and security checks](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/107) | The kit checks webhook reading, the reference proof, and that no id or secret is logged. | M-01, M-02 | 3 | 0 / 3 closed |
@@ -149,7 +148,7 @@ view.
 
 | Issue | Work | Spec | Status |
 |---|---|---|---|
-| [#1](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/1) | Project scaffold and initial infrastructure | [Operations & Infrastructure](docs/requirements/Operations%20%26%20Infrastructure%20Document.md) | open |
+| [#1](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/1) | Project scaffold and initial infrastructure | [Operations & Infrastructure](docs/requirements/Operations%20%26%20Infrastructure%20Document.md) | done |
 
 ### M-02 — Plugging in
 
@@ -209,8 +208,7 @@ published to nuget.org as `ArturRios.Billing.Testing` by the owner's version tag
 
 ## Legal Details
 
-This project is licensed under the Artur Rios Attribution License, whose `LICENSE` file arrives with
-the foundation issue. It is free and open source: you may view, use, fork, modify, and extend it,
+This project is licensed under the [Artur Rios Attribution License](LICENSE). It is free and open source: you may view, use, fork, modify, and extend it,
 provided you credit the author, Artur Rios, with a link to
 [artur-rios.tech](https://artur-rios.tech) or
 [github.com/artur-rios](https://github.com/artur-rios).

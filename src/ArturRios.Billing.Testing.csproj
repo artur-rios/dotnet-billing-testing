@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Authors>Artur Rios</Authors>
+    <Company>Artur Rios</Company>
+    <Description>The conformance test kit of the ArturRios.Billing family: the contract tests every billing provider and payment gateway package runs against its own stub, and FakePaymentGateway for billing engines' tests</Description>
+    <DocumentationFile>bin\$(Configuration)\$(TargetFramework)\$(AssemblyName).xml</DocumentationFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IncludeSymbols>false</IncludeSymbols>
+    <Nullable>enable</Nullable>
+    <PackageId>ArturRios.Billing.Testing</PackageId>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageProjectUrl>https://docs.artur-rios.tech/dotnet-billing-testing/</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>billing;payment gateway;conformance;contract tests;testing;xunit;dotnet</PackageTags>
+    <RepositoryUrl>https://github.com/artur-rios/dotnet-billing-testing</RepositoryUrl>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="..\README.md" Pack="true" PackagePath="" />
+    <None Include="..\LICENSE" Pack="true" PackagePath="" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ArturRios.Billing.Testing.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="ArturRios.Billing" Version="0.1.0" />
+    <PackageReference Include="ArturRios.Billing.Gateway" Version="0.1.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
+    <PackageReference Include="xunit.v3.assert" Version="4.0.4" />
+    <PackageReference Include="xunit.v3.extensibility.core" Version="4.0.4" />
+  </ItemGroup>
+</Project>
