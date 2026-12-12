@@ -864,6 +864,44 @@ public class FakePaymentGatewayTests
     }
 
     [Fact]
+    public async Task GivenAChargeScriptedToNeedTheCustomerWithNoPayment_WhenItIsMade_ThenThePaymentIsBuiltAndHeld()
+    {
+        // Given
+        var fake = new FakePaymentGateway();
+        fake.Script(GatewayOperations.ChargeSavedMethod, GatewayResult<GatewayPayment>.NeedsCustomer("3ds"));
+
+        // When
+        var result = await fake.ChargeSavedMethodAsync(Charge(reference: "order-n"), Token);
+
+        // Then
+        Assert.Equal(GatewayOutcomes.NeedsCustomer, result.Outcome);
+        Assert.Equal(GatewayPaymentStates.NeedsCustomer, result.Value!.State);
+        Assert.Equal(new Money(1990, "BRL"), result.Value.Amount);
+        Assert.Same(result.Value, (await fake.FindPaymentAsync("order-n", Token)).Value);
+        Assert.False(fake.Calls[0].MovedMoney);
+    }
+
+    [Fact]
+    public async Task GivenPendingConfirmations_WhenEveryStepIsCompleted_ThenEachReadsBackComplete()
+    {
+        // Given
+        var fake = new FakePaymentGateway();
+        fake.Script(GatewayOperations.ConfirmCard, GatewayResult<CardConfirmation>.NeedsCustomer("3ds"));
+        fake.Script(GatewayOperations.ConfirmCard, GatewayResult<CardConfirmation>.NeedsCustomer("3ds"));
+        var first = await fake.ConfirmCardAsync(Confirmation(CardEntryModes.Save, "k1"), Token);
+        var second = await fake.ConfirmCardAsync(Confirmation(CardEntryModes.Pay, "k2"), Token);
+
+        // When
+        fake.CompletePendingSteps(succeeded: true);
+
+        // Then
+        foreach (var id in new[] { first.Value!.ConfirmationId, second.Value!.ConfirmationId })
+        {
+            Assert.Equal(GatewayOutcomes.Succeeded, (await fake.GetCardConfirmationAsync(id, Token)).Outcome);
+        }
+    }
+
+    [Fact]
     public async Task GivenACanceledToken_WhenACallIsMade_ThenItThrowsAndRecordsNothing()
     {
         // Given

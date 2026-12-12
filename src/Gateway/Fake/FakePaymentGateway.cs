@@ -244,7 +244,7 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
     /// <inheritdoc />
     public Task<GatewayResult<bool>> CheckCredentialsAsync(CancellationToken cancellationToken) =>
         Serve<bool>(GatewayOperations.CheckCredentials, null, null, cancellationToken, null,
-            () => new Acted<bool>(GatewayResult<bool>.Succeeded(true), false), _ => false);
+            () => new Acted<bool>(GatewayResult<bool>.Succeeded(true), false), Unmoved);
 
     /// <inheritdoc />
     public Task<GatewayResult<CardEntry>> PrepareCardEntryAsync(CardEntryRequest request,
@@ -255,7 +255,7 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
             () => GatewayRequestValidator.AsResult<CardEntry>(request, Currencies),
             () => new Acted<CardEntry>(GatewayResult<CardEntry>.Succeeded(
                 new CardEntry { Company = Company, ClientKey = NewId("fake_pk") }), false),
-            _ => false);
+            Unmoved);
     }
 
     /// <inheritdoc />
@@ -276,14 +276,16 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
                 return new Acted<CardConfirmation>(GatewayResult<CardConfirmation>.Succeeded(confirmation),
                     movesMoney);
             },
-            scripted => HoldConfirmation(request, scripted));
+            scripted => scripted.Outcome == GatewayOutcomes.NeedsCustomer
+                ? new Acted<CardConfirmation>(PendingResult(request, scripted), false)
+                : new Acted<CardConfirmation>(scripted, HoldConfirmation(request, scripted)));
     }
 
     /// <inheritdoc />
     public Task<GatewayResult<CardConfirmation>> GetCardConfirmationAsync(string confirmationId,
         CancellationToken cancellationToken) =>
         Serve(GatewayOperations.GetCardConfirmation, confirmationId, null, cancellationToken, null,
-            () => new Acted<CardConfirmation>(ReadConfirmation(confirmationId), false), _ => false);
+            () => new Acted<CardConfirmation>(ReadConfirmation(confirmationId), false), Unmoved);
 
     /// <inheritdoc />
     public Task<GatewayResult<GatewayPayment>> ChargeSavedMethodAsync(SavedMethodCharge request,
@@ -304,7 +306,16 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
                 }, request.Reference);
                 return new Acted<GatewayPayment>(GatewayResult<GatewayPayment>.Succeeded(payment), true);
             },
-            scripted => HoldPayment(scripted, request.Reference));
+            scripted => scripted is { Outcome: GatewayOutcomes.NeedsCustomer, Value: null }
+                ? new Acted<GatewayPayment>(GatewayResult<GatewayPayment>.NeedsCustomer(
+                    scripted.CustomerAction!, Hold(new GatewayPayment
+                    {
+                        PaymentId = NewId("pay"),
+                        Amount = request.Amount,
+                        State = GatewayPaymentStates.NeedsCustomer,
+                        MethodToken = request.MethodToken
+                    }, request.Reference)), false)
+                : new Acted<GatewayPayment>(scripted, HoldPayment(scripted, request.Reference)));
     }
 
     /// <inheritdoc />
@@ -333,7 +344,7 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
             {
                 if (scripted.Outcome != GatewayOutcomes.Succeeded || scripted.Value is null)
                 {
-                    return false;
+                    return new Acted<PixCharge>(scripted, false);
                 }
 
                 Hold(new GatewayPayment
@@ -342,7 +353,7 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
                     Amount = request.Amount,
                     State = GatewayPaymentStates.Pending
                 }, request.Reference);
-                return true;
+                return new Acted<PixCharge>(scripted, true);
             });
     }
 
@@ -359,7 +370,7 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
                 Amount = request.Amount,
                 State = GatewayRefundStates.Succeeded
             }), true),
-            scripted => scripted.Outcome == GatewayOutcomes.Succeeded);
+            scripted => new Acted<GatewayRefund>(scripted, scripted.Outcome == GatewayOutcomes.Succeeded));
     }
 
     /// <inheritdoc />
@@ -368,7 +379,7 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
             () => new Acted<GatewayPayment>(paymentId is not null && _payments.TryGetValue(paymentId, out var payment)
                 ? GatewayResult<GatewayPayment>.Succeeded(payment)
                 : GatewayResult<GatewayPayment>.Declined(NotFoundCode), false),
-            _ => false);
+            Unmoved);
 
     /// <inheritdoc />
     public Task<GatewayResult<GatewayPayment?>> FindPaymentAsync(string reference,
@@ -376,14 +387,14 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
         Serve<GatewayPayment?>(GatewayOperations.FindPayment, reference, null, cancellationToken, null,
             () => new Acted<GatewayPayment?>(GatewayResult<GatewayPayment?>.Succeeded(
                 reference is not null && _byReference.TryGetValue(reference, out var payment) ? payment : null), false),
-            _ => false);
+            Unmoved);
 
     /// <inheritdoc />
     public Task<GatewayResult<bool>> RemoveSavedMethodAsync(string methodToken, CancellationToken cancellationToken) =>
         Serve(GatewayOperations.RemoveSavedMethod, methodToken, null, cancellationToken, null,
             () => new Acted<bool>(GatewayResult<bool>.Succeeded(methodToken is not null && _methods.Remove(methodToken)),
                 false),
-            _ => false);
+            Unmoved);
 
     /// <summary>
     /// Reads a notification this fake signed: Accepted when its signature verifies within
@@ -407,6 +418,28 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
         return Task.FromResult(Verified(notification, now) ? Parse(notification.Body) : NotificationResult.Refused);
     }
 
+    /// <summary>Ends the customer step of every pending card confirmation, as <see cref="CompleteCustomerStep"/> does.</summary>
+    /// <param name="succeeded">Whether the steps succeeded.</param>
+    internal void CompletePendingSteps(bool succeeded)
+    {
+        string[] pending;
+        lock (_gate)
+        {
+            pending =
+            [
+                .. _confirmations.Where(held => held.Value.State == ConfirmationStates.Pending)
+                    .Select(held => held.Key)
+            ];
+        }
+
+        foreach (var id in pending)
+        {
+            CompleteCustomerStep(id, succeeded);
+        }
+    }
+
+    private static Acted<T> Unmoved<T>(GatewayResult<T> scripted) => new(scripted, false);
+
     private static string NewId(string prefix) => $"{prefix}_{Guid.NewGuid():N}"[..(prefix.Length + 17)];
 
     private void Enqueue(GatewayOperations operation, Scripted scripted)
@@ -424,7 +457,7 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
 
     private Task<GatewayResult<T>> Serve<T>(GatewayOperations operation, object? request, string? key,
         CancellationToken cancellationToken, Func<GatewayResult<T>?>? refuse, Func<Acted<T>> act,
-        Func<GatewayResult<T>, bool> hold)
+        Func<GatewayResult<T>, Acted<T>> hold)
     {
         cancellationToken.ThrowIfCancellationRequested();
         lock (_gate)
@@ -452,13 +485,8 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
                 }
                 else
                 {
-                    result = (GatewayResult<T>)scripted.Result!;
-                    moved = hold(result);
-                    if (operation == GatewayOperations.ConfirmCard && result.Outcome == GatewayOutcomes.NeedsCustomer)
-                    {
-                        result = (GatewayResult<T>)(object)PendingResult((CardConfirmationRequest)request!,
-                            (GatewayResult<CardConfirmation>)(object)result);
-                    }
+                    var held = hold((GatewayResult<T>)scripted.Result!);
+                    (result, moved) = (held.Result, held.MovedMoney);
                 }
             }
             else
@@ -578,7 +606,7 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
         }
 
         _confirmations[id] = new Confirmation(request, ConfirmationStates.Pending, payment, null);
-        return GatewayResult<CardConfirmation>.NeedsCustomer(scripted.CustomerAction ?? CustomerAction,
+        return GatewayResult<CardConfirmation>.NeedsCustomer(scripted.CustomerAction!,
             CardConfirmation.Pending(id, payment));
     }
 

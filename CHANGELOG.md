@@ -24,6 +24,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `LogCapture`, with the fixture's settings under a fresh kit prefix (`CheckContext`). A check fails, naming the
   rule, when the capability declaration is invalid, when registration fails, when the settings do not map a catalog
   code the check uses, and when the provider sends a request around the stub. Its checks carry the `Unit` category.
+- `PaymentGatewayConformance<TFixture>`, the operation suite a gateway package derives (UC-13). Its 19 checks hold
+  the gateway, through its stub, to the contract's results (core BR-30 to BR-33), card confirmation modes and saved
+  method fields, the Brazilian-card currency rule, the refusals made before any call, idempotency keys, Pix,
+  credentials, saved-method removal, the declared method interfaces, settings under the kit prefix, log lines free of
+  what the kit used, the package's `IPaymentGatewayFactory`, unknown outcomes after a timeout, confirmations read back
+  by id and payments found by reference. A check the declaration makes moot passes without calling the gateway.
+  `IPaymentGatewayFixture.Register` now registers the package's factory too.
 - `FakePaymentGateway`, an in-memory card and Pix gateway a billing engine's tests use instead of a company (UC-15).
   It validates every request as a gateway package does, refuses a card issued in Brazil outside BRL
   (`SetIssuerCountry`), answers scripted results (`Script`, `ScriptActedButUnknown`) or succeeds with generated ids,
