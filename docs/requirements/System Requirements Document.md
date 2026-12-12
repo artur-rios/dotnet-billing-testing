@@ -86,9 +86,9 @@ graph LR
 | --- | --- |
 | FR-PL-01 | The system shall provide one abstract conformance suite class per area of §3.2 to §3.10, generic over the provider's fixture type, for a provider's test project to derive from. |
 | FR-PL-02 | The system shall define a fixture interface through which the provider registers its provider under test into a service collection, from a settings reader and the kit prefix the kit gives. |
-| FR-PL-03 | The system shall define a stub interface that the kit programs only with neutral stub answers and that reports the stub calls it received. |
+| FR-PL-03 | The system shall define a stub interface that the kit programs only with neutral stub answers and that reports the stub calls it received, each with its operation, the idempotency key the provider would have seen, the customer email a checkout passed, and the cancellation timing a subscription cancellation asked for. |
 | FR-PL-04 | The system shall define a webhook signer interface that returns the signature headers for a given body at a given time. |
-| FR-PL-05 | The system shall define a capability declaration holding the supported checkout styles, whether a checkout can be canceled, the documented subscription statuses with their neutral states, the documented checkout statuses with their neutral states, the webhook timestamp tolerance, and the currencies its prices are sold in. |
+| FR-PL-05 | The system shall define a capability declaration holding the supported checkout styles, whether a checkout can be canceled, the documented subscription statuses with their neutral states, the documented checkout statuses with their neutral states, the webhook timestamp tolerance, the currencies its prices are sold in, and whether its provider takes idempotency keys. |
 | FR-PL-06 | The system shall fail a suite, naming the fault, when its capability declaration lists a status twice, declares no checkout style, or declares a tolerance that is not greater than zero. |
 | FR-PL-07 | The system shall read every capability-dependent expectation from the capability declaration and never from the stub's answers. |
 | FR-PL-08 | The system shall define a conformance catalog — a subscription plan with monthly and yearly cycles, a one-off product and a coupon — whose codes the fixture maps to its provider's ids in its settings. |
@@ -109,6 +109,8 @@ graph LR
 | FR-RS-05 | The system shall check that every provider operation answers `Unavailable` when the stub fails at the network. |
 | FR-RS-06 | The system shall check that every provider operation answers `Unavailable` when the stub's answer is not what was asked. |
 | FR-RS-07 | The system shall check that no provider operation throws for any stub answer. |
+| FR-RS-08 | The system shall check that every creating or changing operation (`CreateCheckoutAsync`, `CancelCheckoutAsync`, `ChangePlanAsync`, `ChangeQuantityAsync`, `CancelSubscriptionAsync`) answers `Rejected` with `billing.idempotency_key_missing` for an empty key and `billing.idempotency_key_too_long` for one of 256 characters, with no stub call. |
+| FR-RS-09 | The system shall check, for a provider declared to take idempotency keys, that each creating or changing operation sends its key to the stub unchanged. |
 
 ### 3.3 Checkouts (CK)
 
@@ -127,6 +129,8 @@ graph LR
 | FR-CK-11 | The system shall check that a provider declared unable to cancel answers `NotCancelable`, with the checkout's expiry, when an open checkout is canceled. |
 | FR-CK-12 | The system shall check that canceling an expired checkout answers `AlreadyExpired`. |
 | FR-CK-13 | The system shall check that canceling a paid checkout answers `AlreadyPaid`. |
+| FR-CK-14 | The system shall check that a checkout whose customer email is malformed is `Rejected` with `billing.email_invalid`, with no stub call. |
+| FR-CK-15 | The system shall check that a checkout with a customer email and no customer id passes that email to the stub. |
 
 ### 3.4 Subscription Operations (SU)
 
@@ -141,6 +145,7 @@ graph LR
 | FR-SU-07 | The system shall check that `ChangePlanAsync` to a plan code not in the plan map is `Rejected` with `billing.unknown_plan`, with no stub call. |
 | FR-SU-08 | The system shall check that `ChangeQuantityAsync` to a quantity below one is `Rejected` with `billing.quantity_invalid`, with no stub call. |
 | FR-SU-09 | The system shall check that `CancelSubscriptionAsync` answers `Ok` when the stub accepts the cancellation. |
+| FR-SU-10 | The system shall check that `CancelSubscriptionAsync` asks the stub for a cancellation at once when called Immediately, and at the end of the period when called AtPeriodEnd, answering `Ok` when the stub accepts either. |
 
 ### 3.5 Portal and Prices (PP)
 
@@ -444,9 +449,9 @@ Nothing survives the check: the fixture, stub, service provider and log capture 
 | Feature | Requirements |
 | --- | --- |
 | F-01 Provider plug-in | FR-PL-01 through FR-PL-13 |
-| F-02 Result conformance | FR-RS-01 through FR-RS-07 |
-| F-03 Checkout conformance | FR-CK-01 through FR-CK-13 |
-| F-04 Subscription conformance | FR-SU-01 through FR-SU-09 |
+| F-02 Result conformance | FR-RS-01 through FR-RS-09 |
+| F-03 Checkout conformance | FR-CK-01 through FR-CK-15 |
+| F-04 Subscription conformance | FR-SU-01 through FR-SU-10 |
 | F-05 Portal and price conformance | FR-PP-01 through FR-PP-03 |
 | F-06 Webhook conformance | FR-WH-01 through FR-WH-10 |
 | F-07 Reference proof conformance | FR-RF-01 through FR-RF-06 |
@@ -497,6 +502,7 @@ Nothing survives the check: the fixture, stub, service provider and log capture 
 | BR-34 | FR-GK-16, FR-FG-11 |
 | BR-35 | FR-GK-03, FR-GK-17, FR-GK-18, FR-GK-19, FR-GW-08 |
 | BR-36 | FR-FG-12, FR-FG-13 |
+| BR-37 | FR-RS-08, FR-RS-09, FR-CK-14, FR-CK-15, FR-SU-10 |
 
 Area codes: PL provider plug-in · RS billing results · CK checkouts · SU subscription operations ·
 PP portal and prices · WH webhook reading · RF reference proof · ST settings and registration ·
