@@ -131,7 +131,7 @@ graph LR
 | **Description** | The kit checks that every provider operation answers `Ok`, `Rejected` or `Unavailable` exactly as the contract says, and never throws. |
 | **Preconditions** | UC-01 is done; the suite `BillingResultConformance<TFixture>` is derived. |
 | **Postconditions** | Each operation has been exercised under every kind of stub answer, and the provider's outcomes are recorded as passes or as failures naming core BR-01 to BR-03. |
-| **Requirements** | FR-RS-01, FR-RS-02, FR-RS-03, FR-RS-04, FR-RS-05, FR-RS-06, FR-RS-07 |
+| **Requirements** | FR-RS-01, FR-RS-02, FR-RS-03, FR-RS-04, FR-RS-05, FR-RS-06, FR-RS-07, FR-RS-08, FR-RS-09 |
 
 **Main Flow**
 
@@ -150,6 +150,7 @@ graph LR
 | AF-01 | An operation throws for any stub answer. | The check fails, naming core BR-01 and the operation. |
 | AF-02 | A client error yields `Rejected` without the error code, or with another code. | The check fails, naming core BR-02. |
 | AF-03 | A server error, timeout, network failure or unexpected answer yields anything but `Unavailable`. | The check fails, naming core BR-03. |
+| AF-04 | A creating or changing operation is called with an empty or 256-character idempotency key. | The kit asserts `Rejected` with the matching `billing.` code and no stub call; a provider declared to take keys must send a valid key to the stub unchanged (core BR-47). |
 
 ---
 
@@ -163,7 +164,7 @@ graph LR
 | **Description** | The kit checks checkout creation in each declared style, the library's own refusals before any call, checkout state mapping, and checkout cancellation against the declaration. |
 | **Preconditions** | UC-01 is done; the suite `CheckoutConformance<TFixture>` is derived. |
 | **Postconditions** | Checkout creation, reading and cancellation are checked against core BR-04, BR-14, BR-15, BR-17 to BR-20 and BR-29. |
-| **Requirements** | FR-CK-01, FR-CK-02, FR-CK-03, FR-CK-04, FR-CK-05, FR-CK-06, FR-CK-07, FR-CK-08, FR-CK-09, FR-CK-10, FR-CK-11, FR-CK-12, FR-CK-13 |
+| **Requirements** | FR-CK-01, FR-CK-02, FR-CK-03, FR-CK-04, FR-CK-05, FR-CK-06, FR-CK-07, FR-CK-08, FR-CK-09, FR-CK-10, FR-CK-11, FR-CK-12, FR-CK-13, FR-CK-14, FR-CK-15 |
 
 **Main Flow**
 
@@ -187,6 +188,7 @@ graph LR
 | AF-04 | The quantity is below one. | The kit asserts `Rejected` with `billing.quantity_invalid` and no stub call. |
 | AF-05 | The plan or product code is not in the plan map. | The kit asserts `Rejected` with `billing.unknown_plan` or `billing.unknown_product` and no stub call. |
 | AF-06 | The stub reports a checkout status outside the declaration. | The kit asserts `Unavailable`. |
+| AF-08 | The checkout carries a malformed customer email. | The kit asserts `Rejected` with `billing.email_invalid` and no stub call; a well-formed email with no customer id must reach the stub (core BR-48). |
 | AF-07 | The provider answers any of the above otherwise. | The check fails, naming the core rule it enforces. |
 
 ---
@@ -201,7 +203,7 @@ graph LR
 | **Description** | The kit checks subscription state mapping, the plan map, scheduled cancellation, the library's refusals for plan and quantity changes, cancellation, and reading whether a subscription is canceled. |
 | **Preconditions** | UC-01 is done; the suite `SubscriptionConformance<TFixture>` is derived. |
 | **Postconditions** | Subscription behaviour is checked against core BR-11 to BR-13, BR-17, BR-20, BR-21 and BR-29. |
-| **Requirements** | FR-SU-01, FR-SU-02, FR-SU-03, FR-SU-04, FR-SU-05, FR-SU-06, FR-SU-07, FR-SU-08, FR-SU-09 |
+| **Requirements** | FR-SU-01, FR-SU-02, FR-SU-03, FR-SU-04, FR-SU-05, FR-SU-06, FR-SU-07, FR-SU-08, FR-SU-09, FR-SU-10 |
 
 **Main Flow**
 
@@ -223,6 +225,7 @@ graph LR
 | AF-03 | An event names a provider id not in the plan map. | The kit asserts no plan code. |
 | AF-04 | A plan change names a plan code not in the plan map. | The kit asserts `Rejected` with `billing.unknown_plan` and no stub call. |
 | AF-05 | A quantity change asks for a quantity below one. | The kit asserts `Rejected` with `billing.quantity_invalid` and no stub call. |
+| AF-07 | A cancellation is asked Immediately, then AtPeriodEnd. | The kit asserts the stub received a cancellation of that timing each time, and `Ok` (core BR-49). |
 | AF-06 | The provider answers any of the above otherwise. | The check fails, naming the core rule it enforces. |
 
 ---
@@ -588,9 +591,9 @@ graph LR
 | Use Case | Requirements |
 | --- | --- |
 | UC-01: Plug a provider into the kit | FR-PL-01 through FR-PL-13 |
-| UC-02: Check billing results | FR-RS-01 through FR-RS-07 |
-| UC-03: Check checkouts | FR-CK-01 through FR-CK-13 |
-| UC-04: Check subscription operations | FR-SU-01 through FR-SU-09 |
+| UC-02: Check billing results | FR-RS-01 through FR-RS-09 |
+| UC-03: Check checkouts | FR-CK-01 through FR-CK-15 |
+| UC-04: Check subscription operations | FR-SU-01 through FR-SU-10 |
 | UC-05: Check the portal and prices | FR-PP-01, FR-PP-02, FR-PP-03 |
 | UC-06: Check webhook reading | FR-WH-01 through FR-WH-10 |
 | UC-07: Check the reference proof | FR-RF-01 through FR-RF-06 |
