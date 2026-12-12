@@ -220,12 +220,12 @@ graph LR
 | FR-GP-02 | The system shall define `IPaymentGatewayFixture`, through which the gateway package registers its gateway under test into a service collection from a settings reader and the kit prefix, and supplies its settings, the credentials its factory takes, its notification secret, stub, signer and capability declaration; it has a parameterless constructor. |
 | FR-GP-03 | The system shall define `IPaymentGatewayStub`, which the kit programs only with neutral `GatewayStubAnswer`s per `GatewayOperations` value, and which reports every `GatewayStubCall` it received: the operation, the idempotency key the company would have seen, and whether money would have moved. |
 | FR-GP-04 | The system shall define `GatewayStubAnswer` with exactly the cases Succeeded (with the payment Pending or Succeeded), Declined (with a company code), NeedsCustomer, NotFound, ServerError, Timeout, NetworkFailure and Undocumented, and a way to set the issuing country of the card an entry token or method token names. |
-| FR-GP-05 | The system shall define `GatewayOperations` with exactly the values CheckCredentials, PrepareCardEntry, ConfirmCard, ChargeSavedMethod, StartPixPayment, Refund, GetPayment, RemoveSavedMethod and ReadNotification. |
+| FR-GP-05 | The system shall define `GatewayOperations` with exactly the values CheckCredentials, PrepareCardEntry, ConfirmCard, GetCardConfirmation, ChargeSavedMethod, StartPixPayment, Refund, GetPayment, FindPayment, RemoveSavedMethod and ReadNotification. |
 | FR-GP-06 | The system shall define `GatewayCapabilities` holding the company name, the currencies, the method interfaces implemented (card, Pix, Pix Automático), whether the package passes idempotency keys to the company, the notification tolerance, the company's notification kinds with their neutral `GatewayEventTypes`, and one notification kind the package does not map. |
 | FR-GP-07 | The system shall fail a gateway suite, naming the fault, when its declaration lists no currency, no method interface, a notification kind twice, or a tolerance that is not greater than zero. |
 | FR-GP-08 | The system shall read every gateway expectation from the capability declaration and never from the stub's answers. |
 | FR-GP-09 | The system shall route every request the gateway under test makes through the fixture's stub, so no check reaches a real company. |
-| FR-GP-10 | The system shall name, in every gateway check's display name or failure message, the `ArturRios.Billing` business rule (core BR-30 to BR-41) it enforces. |
+| FR-GP-10 | The system shall name, in every gateway check's display name or failure message, the `ArturRios.Billing` business rule (core BR-30 to BR-46) it enforces. |
 | FR-GP-11 | The system shall reference `ArturRios.Billing.Gateway` and no gateway package, and state in each release's CHANGELOG entry the `ArturRios.Billing.Gateway` version it references. |
 | FR-GP-12 | The system shall let a gateway fixture sign notifications through the existing `IWebhookSigner`. |
 
@@ -235,10 +235,10 @@ graph LR
 | --- | --- |
 | FR-GK-01 | The system shall check that every gateway operation answers Succeeded with its value when the stub answers Succeeded. |
 | FR-GK-02 | The system shall check that every gateway operation answers Declined, carrying the stub's code, when the stub declines. |
-| FR-GK-03 | The system shall check that `ConfirmCardAsync` and `ChargeSavedMethodAsync` answer NeedsCustomer, with a non-empty customer action and the payment in the NeedsCustomer state, when the stub asks for a customer step. |
+| FR-GK-03 | The system shall check that `ConfirmCardAsync` and `ChargeSavedMethodAsync` answer NeedsCustomer, with a non-empty customer action, when the stub asks for a customer step: `ChargeSavedMethodAsync` with the payment in the NeedsCustomer state, and `ConfirmCardAsync`, in each mode, with a pending confirmation carrying a non-empty `ConfirmationId`, the payment in the NeedsCustomer state in Pay and PayAndSave, and no saved method. |
 | FR-GK-04 | The system shall check that every gateway operation answers Unavailable when the stub answers a server error, times out, fails at the network, or gives an undocumented answer. |
 | FR-GK-05 | The system shall check that no gateway operation throws for any stub answer. |
-| FR-GK-06 | The system shall check that `ConfirmCardAsync` answers a payment only in Pay mode, a payment and a saved method in PayAndSave mode, and a saved method only in Save mode, the method carrying a token, a customer token, a brand, four last digits, an expiry and the issuing country. |
+| FR-GK-06 | The system shall check that `ConfirmCardAsync` answers a non-empty `ConfirmationId` in every mode, and a payment only in Pay mode, a payment and a saved method in PayAndSave mode, and a saved method only in Save mode, the method carrying a token, a customer token, a brand, four last digits, an expiry and the issuing country. |
 | FR-GK-07 | The system shall check, for a gateway whose currencies include one other than BRL, that confirming or charging a card issued in Brazil in that currency answers Declined with `billing.card_currency_mismatch` with no charge reaching the stub, and that the same card in BRL goes through. |
 | FR-GK-08 | The system shall check that a request with a wrong amount for its mode, a currency outside the declaration, a missing or over-long idempotency key, a missing token, a missing or over-long reference, or a Pix amount outside BRL answers Declined with the matching `billing.` code, with no call reaching the stub. |
 | FR-GK-09 | The system shall check that a gateway declared to pass idempotency keys sends each request's key unchanged to the stub. |
@@ -249,6 +249,9 @@ graph LR
 | FR-GK-14 | The system shall check that the gateway's settings are read under the kit prefix, that a missing setting fails registration naming the setting and never its value, and that registering makes no call to the stub. |
 | FR-GK-15 | The system shall check that no log line written during a gateway check contains a token, key, secret, reference, body or card detail the kit used. |
 | FR-GK-16 | The system shall check that the package's `IPaymentGatewayFactory` names the declared company, creates from the fixture's credentials a gateway that answers the stub like the registered one, and answers Declined with `billing.credentials_invalid` — naming the field, never its value, with no call to the stub — for each credential field left out or emptied. |
+| FR-GK-17 | The system shall check that `ConfirmCardAsync`, `ChargeSavedMethodAsync`, `RefundAsync` and `StartPixPaymentAsync` answer Unavailable with `OutcomeUnknown` true when the stub times out or answers a server error after receiving the request. |
+| FR-GK-18 | The system shall check that `GetCardConfirmationAsync`, given the `ConfirmationId` of a pending confirmation, answers the complete confirmation for its mode once the stub completes the customer step, NeedsCustomer while it is open, and Declined with the stub's code when it fails or the stub does not know the id. |
+| FR-GK-19 | The system shall check that `FindPaymentAsync` answers the payment the stub holds under a reference the kit set, and Succeeded with null for a reference the stub does not hold. |
 
 ### 3.14 Gateway Notification Checks (GW)
 
@@ -261,6 +264,7 @@ graph LR
 | FR-GW-05 | The system shall check that notification header names match in any case. |
 | FR-GW-06 | The system shall check that the same notification read twice gives the same event id. |
 | FR-GW-07 | The system shall check that reading a notification never throws and never calls the stub, except for a gateway declared to verify by reading the object back. |
+| FR-GW-08 | The system shall check that a notification of a declared dispute kind is Accepted naming the disputed payment, with the dispute's id in `DisputeId`, and one of a declared card-saving kind is Accepted with MethodSaved or MethodSaveFailed naming the confirmation's id (core BR-46). |
 
 ### 3.15 Fake Gateway (FG)
 
@@ -277,6 +281,8 @@ graph LR
 | FR-FG-09 | Two `FakePaymentGateway` instances shall share no state, so a billing engine can test fallback between two companies. |
 | FR-FG-10 | The kit's own tests shall run both gateway suites against `FakePaymentGateway`, which passes them. |
 | FR-FG-11 | The system shall provide `FakePaymentGatewayFactory`, an `IPaymentGatewayFactory` for a given company whose `Create` returns the same `FakePaymentGateway` for the same credentials, so a test scripts the gateway the engine creates; its one credential field is `account`. |
+| FR-FG-12 | `FakePaymentGateway` shall answer `FindPaymentAsync` from the payments it holds by reference, and `GetCardConfirmationAsync` from its confirmations; a confirmation scripted NeedsCustomer stays pending until the test calls `CompleteCustomerStep(confirmationId, succeeded)`. |
+| FR-FG-13 | `FakePaymentGateway.ScriptActedButUnknown(operation)` shall make the next call of a money-moving operation record its payment or refund, as the company would, and answer Unavailable with `OutcomeUnknown` true, so an engine's test can check it never charges twice. |
 
 ---
 
@@ -353,7 +359,7 @@ The names below are the kit's public .NET API; the namespace is `ArturRios.Billi
 | `CheckoutConformance<TFixture>` | Checks of §3.3. | FR-PL-01, FR-CK-01 – FR-CK-13 |
 | `SubscriptionConformance<TFixture>` | Checks of §3.4. | FR-PL-01, FR-SU-01 – FR-SU-09 |
 | `PortalAndPriceConformance<TFixture>` | Checks of §3.5. | FR-PL-01, FR-PP-01 – FR-PP-03 |
-| `PaymentGatewayConformance<TFixture>` | Checks of §3.13 for a gateway package. | FR-GP-01, FR-GK-01 – FR-GK-16 |
+| `PaymentGatewayConformance<TFixture>` | Checks of §3.13 for a gateway package. | FR-GP-01, FR-GK-01 – FR-GK-19 |
 | `GatewayNotificationConformance<TFixture>` | Checks of §3.14 for a gateway package. | FR-GP-01, FR-GW-01 – FR-GW-07 |
 | `WebhookConformance<TFixture>` | Checks of §3.6. | FR-PL-01, FR-WH-01 – FR-WH-10 |
 | `ReferenceProofConformance<TFixture>` | Checks of §3.7. | FR-PL-01, FR-RF-01 – FR-RF-06 |
@@ -375,7 +381,7 @@ The names below are the kit's public .NET API; the namespace is `ArturRios.Billi
 | `IPaymentGatewayStub` | `Answer(GatewayOperations, GatewayStubAnswer)`; `SetIssuerCountry(token, country)`; `Calls`; builders for a notification body of a given kind. | FR-GP-03, FR-GP-04 |
 | `GatewayStubAnswer`, `GatewayStubCall`, `GatewayOperations` | The neutral gateway programming vocabulary. | FR-GP-03 – FR-GP-05 |
 | `GatewayCapabilities` | The gateway capability declaration, with `Validate()`. | FR-GP-06, FR-GP-07 |
-| `FakePaymentGateway` | `Script<T>`, `Calls`, `SetIssuerCountry`, `Notify`, plus every member of `IPaymentGateway`, `ICardGateway` and `IPixGateway`. | FR-FG-01 – FR-FG-10 |
+| `FakePaymentGateway` | `Script<T>`, `ScriptActedButUnknown`, `CompleteCustomerStep`, `Calls`, `SetIssuerCountry`, `Notify`, plus every member of `IPaymentGateway`, `ICardGateway` and `IPixGateway`. | FR-FG-01 – FR-FG-10, FR-FG-12, FR-FG-13 |
 | `FakePaymentGatewayFactory` | `IPaymentGatewayFactory` over fakes, one per credentials set. | FR-FG-11 |
 
 ### 5.3 Helpers
@@ -449,9 +455,9 @@ Nothing survives the check: the fixture, stub, service provider and log capture 
 | F-10 Billing-off conformance | FR-NB-01 through FR-NB-03 |
 | F-11 Test helpers | FR-HL-01 through FR-HL-05 |
 | F-12 Gateway plug-in | FR-GP-01 through FR-GP-12 |
-| F-13 Gateway operation conformance | FR-GK-01 through FR-GK-16 |
-| F-14 Gateway notification conformance | FR-GW-01 through FR-GW-07 |
-| F-15 Fake gateway | FR-FG-01 through FR-FG-11 |
+| F-13 Gateway operation conformance | FR-GK-01 through FR-GK-19 |
+| F-14 Gateway notification conformance | FR-GW-01 through FR-GW-08 |
+| F-15 Fake gateway | FR-FG-01 through FR-FG-13 |
 
 | Business Rule | Realized by |
 | --- | --- |
@@ -489,6 +495,8 @@ Nothing survives the check: the fixture, stub, service provider and log capture 
 | BR-32 | FR-FG-01 through FR-FG-10 |
 | BR-33 | FR-PL-05, FR-PP-02, FR-PP-03 |
 | BR-34 | FR-GK-16, FR-FG-11 |
+| BR-35 | FR-GK-03, FR-GK-17, FR-GK-18, FR-GK-19, FR-GW-08 |
+| BR-36 | FR-FG-12, FR-FG-13 |
 
 Area codes: PL provider plug-in · RS billing results · CK checkouts · SU subscription operations ·
 PP portal and prices · WH webhook reading · RF reference proof · ST settings and registration ·

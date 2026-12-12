@@ -41,7 +41,7 @@ when the tests run in the delivery flow is defined in the
 | `BillingOffConformance` | Unit — run as-is against `NullBillingProvider` | `tests/Suites/` |
 | A gateway check in `PaymentGatewayConformance` or `GatewayNotificationConformance` | Unit — run against `FakePaymentGateway` through a fake gateway fixture, and against the rule-breaking gateway fake for that rule | `tests/Gateway/Suites/` |
 | A gateway extension-point type (`GatewayCapabilities`, `GatewayStubAnswer`) | Unit | `tests/Gateway/Extensibility/` |
-| `FakePaymentGateway` | Unit — its scripting, recording, idempotency, issuer country and signed notifications | `tests/Gateway/Fake/` |
+| `FakePaymentGateway` | Unit — its scripting (unknown outcomes that acted, pending confirmations included), recording, idempotency, issuer country, look-up by reference and signed notifications | `tests/Gateway/Fake/` |
 
 Deliberately **not** tested: the interfaces themselves (`IBillingProviderFixture`,
 `IBillingProviderStub`, `IWebhookSigner`), which have no behavior, and plain records with no logic beyond

@@ -477,8 +477,8 @@ graph LR
 | **Actors** | Gateway test project, Gateway under test, Gateway stub |
 | **Description** | The kit checks every gateway operation's results, refusals, confirmation modes, the Brazilian-card currency rule, idempotency keys, Pix, credentials, settings and logging against the gateway contract. |
 | **Preconditions** | UC-12 is done; `PaymentGatewayConformance<TFixture>` is derived. |
-| **Postconditions** | The gateway is checked against core BR-30 to BR-38, BR-41, BR-44 and BR-45. |
-| **Requirements** | FR-GK-01, FR-GK-02, FR-GK-03, FR-GK-04, FR-GK-05, FR-GK-06, FR-GK-07, FR-GK-08, FR-GK-09, FR-GK-10, FR-GK-11, FR-GK-12, FR-GK-13, FR-GK-14, FR-GK-15, FR-GK-16 |
+| **Postconditions** | The gateway is checked against core BR-30 to BR-38, BR-41, BR-44, BR-45 and BR-46. |
+| **Requirements** | FR-GK-01, FR-GK-02, FR-GK-03, FR-GK-04, FR-GK-05, FR-GK-06, FR-GK-07, FR-GK-08, FR-GK-09, FR-GK-10, FR-GK-11, FR-GK-12, FR-GK-13, FR-GK-14, FR-GK-15, FR-GK-16, FR-GK-17, FR-GK-18, FR-GK-19 |
 
 **Main Flow**
 
@@ -496,6 +496,10 @@ graph LR
 7. The kit creates a gateway through the package's factory from the fixture's credentials and checks it
    answers like the registered one; then it leaves out or empties each credential field in turn and
    asserts `billing.credentials_invalid` naming the field, with no stub call.
+8. The kit makes the stub time out and fail after receiving each money-moving call, and asserts Unavailable
+   with `OutcomeUnknown` true; it reads a pending confirmation back by its `ConfirmationId` before and
+   after the stub completes the customer step; and it finds a payment by its reference, and none by an
+   unknown one.
 
 **Alternative Flows**
 
@@ -505,6 +509,7 @@ graph LR
 | AF-02 | A Brazilian card is charged in USD at the stub. | The check fails, naming core BR-37. |
 | AF-03 | The gateway implements an interface it does not declare, or lacks one it declares. | The check fails, naming core BR-41. |
 | AF-04 | A log line holds a token, key, secret, reference, body or card detail. | The check fails, naming core BR-35. |
+| AF-05 | A timed-out charge answers Unavailable with `OutcomeUnknown` false. | The check fails, naming core BR-32. |
 
 ---
 
@@ -518,7 +523,7 @@ graph LR
 | **Description** | The kit checks that the gateway accepts only verified notifications, maps each declared kind to its neutral type with the company's event id, refuses the rest and ignores what it does not map. |
 | **Preconditions** | UC-12 is done; `GatewayNotificationConformance<TFixture>` is derived. |
 | **Postconditions** | The gateway is checked against core BR-39 and BR-40. |
-| **Requirements** | FR-GW-01, FR-GW-02, FR-GW-03, FR-GW-04, FR-GW-05, FR-GW-06, FR-GW-07 |
+| **Requirements** | FR-GW-01, FR-GW-02, FR-GW-03, FR-GW-04, FR-GW-05, FR-GW-06, FR-GW-07, FR-GW-08 |
 
 **Main Flow**
 
@@ -550,7 +555,7 @@ graph LR
 | **Description** | A billing engine's tests use `FakePaymentGateway` in place of a company: scripting outcomes, reading the calls made, setting a card's issuing country, and producing signed notifications; two fakes stand for two companies. |
 | **Preconditions** | The engine's test project references the kit. |
 | **Postconditions** | The engine's behaviour is tested against the gateway contract with no company and no network. |
-| **Requirements** | FR-FG-01, FR-FG-02, FR-FG-03, FR-FG-04, FR-FG-05, FR-FG-06, FR-FG-07, FR-FG-08, FR-FG-09, FR-FG-10, FR-FG-11 |
+| **Requirements** | FR-FG-01, FR-FG-02, FR-FG-03, FR-FG-04, FR-FG-05, FR-FG-06, FR-FG-07, FR-FG-08, FR-FG-09, FR-FG-10, FR-FG-11, FR-FG-12, FR-FG-13 |
 
 **Main Flow**
 
@@ -568,7 +573,9 @@ graph LR
 | ID | Condition | Outcome |
 | --- | --- | --- |
 | AF-01 | Nothing is scripted for an operation. | The fake answers Succeeded with generated ids. |
-| AF-02 | The test registers two fakes and scripts the first to answer Unavailable. | The engine falls back to the second; each fake records only its own calls. |
+| AF-02 | The test registers two fakes and scripts the first to answer Unavailable with `OutcomeUnknown` false. | The engine falls back to the second; each fake records only its own calls. |
+| AF-07 | The test calls `ScriptActedButUnknown(GatewayOperations.ChargeSavedMethod)` on the first fake. | The fake records the payment and answers Unavailable with `OutcomeUnknown` true; the engine finds the payment (`FindPaymentAsync`) and charges nothing at the second. |
+| AF-08 | The test scripts `ConfirmCard` to answer NeedsCustomer in Save mode, then calls `CompleteCustomerStep`. | `GetCardConfirmationAsync` answers NeedsCustomer before, and the saved method after; `Notify(MethodSaved, confirmationId, …)` reports it. |
 | AF-03 | The engine repeats an idempotency key. | The fake answers the first result and records no new money movement. |
 | AF-04 | The test sets a token's issuing country to `BR` and the engine charges in USD. | Declined with `billing.card_currency_mismatch`. |
 | AF-05 | The kit's own tests run both gateway suites against the fake. | They pass. |
@@ -592,9 +599,9 @@ graph LR
 | UC-10: Check billing off | FR-NB-01, FR-NB-02, FR-NB-03 |
 | UC-11: Provide the test helpers | FR-HL-01 through FR-HL-05 |
 | UC-12: Plug a gateway into the kit | FR-GP-01 through FR-GP-12 |
-| UC-13: Check gateway operations | FR-GK-01 through FR-GK-16 |
-| UC-14: Check gateway notifications | FR-GW-01 through FR-GW-07 |
-| UC-15: Use the fake gateway | FR-FG-01 through FR-FG-11 |
+| UC-13: Check gateway operations | FR-GK-01 through FR-GK-19 |
+| UC-14: Check gateway notifications | FR-GW-01 through FR-GW-08 |
+| UC-15: Use the fake gateway | FR-FG-01 through FR-FG-13 |
 
 ---
 

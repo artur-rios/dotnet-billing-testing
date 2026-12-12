@@ -68,6 +68,8 @@ These are the rules of the kit itself: how a provider plugs in, and what each ch
 | BR-32 | The kit ships `FakePaymentGateway`, an in-memory gateway with a configurable company and currencies, scripted outcomes, recorded calls and signed notifications, which passes the kit's own gateway suites; several run side by side. | Moneta's tests need a company that is not a company, and two of them to test fallback (Moneta's BR-11). |
 | BR-33 | A price must carry an amount in every currency the provider declares, at least one, and never two in the same currency. | The core's BR-42. |
 | BR-34 | A gateway package's factory must create, from the fixture's credentials, a gateway of its own company that behaves as the registered one, and must refuse a missing or malformed credential field with `billing.credentials_invalid`, naming the field and never its value, before any call to the stub; the fake gateway has a factory too. | The core's BR-45: Moneta creates one gateway per seller account. |
+| BR-35 | A gateway must answer Unavailable with `OutcomeUnknown` true when a call that moves money or saves a card times out or meets a server error after the stub received it, must read a card confirmation back by its id, and must find a payment by its reference. | The core's BR-32, BR-33 and BR-34: an engine never charges twice after a timeout, and learns a card saved after a customer step. |
+| BR-36 | The fake gateway can be scripted to have acted behind an unknown outcome, and to leave a confirmation waiting for the customer until the test completes it. | Moneta's tests must reach the double-charge and 3-D Secure paths with no company. |
 
 ## Validation Constraints
 
