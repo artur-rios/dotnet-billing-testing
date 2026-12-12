@@ -63,6 +63,9 @@ internal sealed class GatewayDriver
             GatewayOperations.Refund, GatewayOperations.GetPayment, GatewayOperations.FindPayment,
             GatewayOperations.RemoveSavedMethod
         ];
+        StubbedOperations = check.Capabilities.PreparesCardEntryLocally
+            ? [.. Operations.Where(operation => operation != GatewayOperations.PrepareCardEntry)]
+            : Operations;
     }
 
     public const string PixCurrency = "BRL";
@@ -79,6 +82,12 @@ internal sealed class GatewayDriver
 
     /// <summary>The operations the declared interfaces offer, notifications aside.</summary>
     public IReadOnlyList<GatewayOperations> Operations { get; }
+
+    /// <summary>
+    /// The operations whose answers come from the company: <see cref="Operations"/>, without card entry when the
+    /// declaration says the package prepares it without calling the company.
+    /// </summary>
+    public IReadOnlyList<GatewayOperations> StubbedOperations { get; }
 
     /// <summary>Every token, key and reference the kit made, with its kind.</summary>
     public List<(string Kind, string Value)> Used { get; } = [];

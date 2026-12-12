@@ -20,6 +20,13 @@ public sealed class BrokenGateway(FakePaymentGateway fake, Breaks breaks, ILogge
     public async Task<GatewayResult<CardEntry>> PrepareCardEntryAsync(CardEntryRequest request,
         CancellationToken cancellationToken)
     {
+        if (breaks is Breaks.PreparesCardEntryLocally or Breaks.PreparesCardEntryForAnotherCompany)
+        {
+            var company = breaks == Breaks.PreparesCardEntryLocally ? fake.Company : "another";
+            return GatewayRequestValidator.AsResult<CardEntry>(request, fake.Currencies) ??
+                   GatewayResult<CardEntry>.Succeeded(new CardEntry { Company = company, ClientKey = "fake_pk_local" });
+        }
+
         await Before(request.Reference, cancellationToken);
         return Bend(await fake.PrepareCardEntryAsync(request, cancellationToken));
     }
