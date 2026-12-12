@@ -1,0 +1,47 @@
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ArturRios.Billing.Testing;
+
+/// <summary>
+/// What a provider supplies to be checked: how to register its provider under test, the settings that map the
+/// conformance catalog to its ids, its webhook secret, its stub, its signer and its capability declaration. The kit
+/// creates a fresh fixture, with its parameterless constructor, for every check.
+/// </summary>
+/// <remarks>
+/// A provider that runs under more than one configuration writes one fixture per configuration, and derives each suite
+/// once per fixture.
+/// </remarks>
+public interface IBillingProviderFixture
+{
+    /// <summary>The webhook secret the settings carry, which <see cref="Signer"/> signs with.</summary>
+    string WebhookSecret { get; }
+
+    /// <summary>The provider's stub, which every request of the provider under test must reach.</summary>
+    IBillingProviderStub Stub { get; }
+
+    /// <summary>Signs webhook bodies the way the provider does.</summary>
+    IWebhookSigner Signer { get; }
+
+    /// <summary>The provider's capability declaration, which the kit validates before every check.</summary>
+    ProviderCapabilities Capabilities { get; }
+
+    /// <summary>
+    /// Registers the provider under test, as an <see cref="IBillingProvider"/>, reading its settings under
+    /// <paramref name="prefix"/> and routing every request it makes to <see cref="Stub"/>.
+    /// </summary>
+    /// <param name="services">The service collection to register into.</param>
+    /// <param name="read">Reads a setting by its full name; null when it is not set.</param>
+    /// <param name="prefix">The kit prefix to read the settings under.</param>
+    /// <param name="proofOptions">The reference proof options the provider must use.</param>
+    void Register(IServiceCollection services, Func<string, string?> read, string prefix,
+        ReferenceProofOptions proofOptions);
+
+    /// <summary>
+    /// The settings the provider needs under <paramref name="prefix"/>, mapping every code of
+    /// <paramref name="catalog"/> to the provider's ids, with sentinel keys and secrets, never real ones.
+    /// </summary>
+    /// <param name="prefix">The kit prefix to put the settings under.</param>
+    /// <param name="catalog">The catalog whose codes the settings map.</param>
+    /// <returns>The settings, by full name.</returns>
+    IReadOnlyDictionary<string, string> Settings(string prefix, ConformanceCatalog catalog);
+}

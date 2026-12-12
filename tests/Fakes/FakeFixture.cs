@@ -1,0 +1,56 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace ArturRios.Billing.Testing.Tests.Fakes;
+
+/// <summary>
+/// The conforming fixture: it registers <see cref="FakeBillingProvider"/> from an API key and a plan map read under
+/// the kit prefix. Rule-breaking fixtures derive from it and change exactly one behavior.
+/// </summary>
+public class FakeFixture : IBillingProviderFixture
+{
+    public FakeStub FakeStub { get; } = new();
+
+    public string WebhookSecret { get; } = $"whsec_{Guid.NewGuid():N}";
+
+    public IBillingProviderStub Stub => FakeStub;
+
+    public IWebhookSigner Signer => new FakeSigner(WebhookSecret);
+
+    public virtual ProviderCapabilities Capabilities => new()
+    {
+        Styles = new HashSet<CheckoutStyles> { CheckoutStyles.Hosted },
+        CanCancelCheckout = true,
+        SubscriptionStatuses =
+        [
+            new("active", SubscriptionStates.Active),
+            new("canceled", SubscriptionStates.Canceled)
+        ],
+        CheckoutStatuses = [new("open", CheckoutStates.Open), new("complete", CheckoutStates.Paid)],
+        WebhookTolerance = TimeSpan.FromMinutes(5),
+        Currencies = ["BRL"],
+        TakesIdempotencyKeys = true
+    };
+
+    protected virtual string ProviderName => "fake";
+
+    public virtual IReadOnlyDictionary<string, string> Settings(string prefix, ConformanceCatalog catalog) =>
+        new Dictionary<string, string>
+        {
+            [$"{prefix}_API_KEY"] = $"sk_fake_{Guid.NewGuid():N}",
+            [$"{prefix}_WEBHOOK_SECRET"] = WebhookSecret,
+            [$"{prefix}_PLANS"] = $"{catalog.PlanCode}:price_month:price_year,{catalog.ProductCode}:price_once"
+        };
+
+    public virtual void Register(IServiceCollection services, Func<string, string?> read, string prefix,
+        ReferenceProofOptions proofOptions)
+    {
+        var settings = new PrefixedSettings(read, prefix);
+        settings.Required("API_KEY");
+        var plans = PlanMap.Parse(settings.Optional("PLANS"), settings.FullName("PLANS"));
+        services.AddSingleton<IBillingProvider>(provider => new FakeBillingProvider(ProviderName, FakeStub, plans,
+            provider.GetRequiredService<ILogger<FakeBillingProvider>>(), ApiClient(provider)));
+    }
+
+    protected virtual HttpClient? ApiClient(IServiceProvider provider) => null;
+}

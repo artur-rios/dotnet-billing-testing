@@ -12,6 +12,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The repository scaffold: the `ArturRios.Billing.Testing` project, packable at version 0.1.0 and empty so far,
   referencing `ArturRios.Billing` and `ArturRios.Billing.Gateway` 0.1.0; its test project, the CI scripts and
   `yggdrasil.yml`, and the documentation site.
+- The extension points a provider plugs into the kit with (UC-01):
+  - `IBillingProviderFixture`, which registers the provider under test from settings under the kit prefix and gives
+    those settings, the webhook secret, the stub, the signer and the capability declaration;
+  - `IBillingProviderStub`, programmed with neutral `StubAnswer`s (`StubAnswerKinds`) per `ProviderOperations` and
+    reporting the `StubCall`s it received, and `IWebhookSigner`;
+  - `ProviderCapabilities`, the capability declaration with `DocumentedStatus<TState>` entries, whose `Validate()`
+    names every fault;
+  - `ConformanceCatalog`, the `kit-plan` (monthly and yearly), `kit-product` and `kit-coupon` codes.
+- `ConformanceSuite<TFixture>`, the base of every suite: each check runs on a fresh fixture, `FixedClock` and
+  `LogCapture`, with the fixture's settings under a fresh kit prefix (`CheckContext`). A check fails, naming the
+  rule, when the capability declaration is invalid, when registration fails, when the settings do not map a catalog
+  code the check uses, and when the provider sends a request around the stub. Its checks carry the `Unit` category.
 - The test helpers, usable by the suites and by any provider's own tests (UC-11):
   - `ProgrammableHttpHandler`, an `HttpMessageHandler` that answers queued responses matched by method and path,
     simulates a timeout or a network failure with the exceptions `HttpClient` throws for them, answers an unmatched
