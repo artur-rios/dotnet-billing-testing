@@ -1,0 +1,66 @@
+# Changelog
+
+All notable changes to `ArturRios.Billing.Testing` are recorded in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-12
+
+References `ArturRios.Billing` 0.1.0 and `ArturRios.Billing.Gateway` 0.1.0.
+
+### Added
+
+- The repository scaffold: the `ArturRios.Billing.Testing` project, packable at version 0.1.0 and empty so far,
+  referencing `ArturRios.Billing` and `ArturRios.Billing.Gateway` 0.1.0; its test project, the CI scripts and
+  `yggdrasil.yml`, and the documentation site.
+- The extension points a provider plugs into the kit with (UC-01):
+  - `IBillingProviderFixture`, which registers the provider under test from settings under the kit prefix and gives
+    those settings, the webhook secret, the stub, the signer and the capability declaration;
+  - `IBillingProviderStub`, programmed with neutral `StubAnswer`s (`StubAnswerKinds`) per `ProviderOperations` and
+    reporting the `StubCall`s it received, and `IWebhookSigner`;
+  - `ProviderCapabilities`, the capability declaration with `DocumentedStatus<TState>` entries, whose `Validate()`
+    names every fault;
+  - `ConformanceCatalog`, the `kit-plan` (monthly and yearly), `kit-product` and `kit-coupon` codes.
+- `ConformanceSuite<TFixture>`, the base of every suite: each check runs on a fresh fixture, `FixedClock` and
+  `LogCapture`, with the fixture's settings under a fresh kit prefix (`CheckContext`). A check fails, naming the
+  rule, when the capability declaration is invalid, when registration fails, when the settings do not map a catalog
+  code the check uses, and when the provider sends a request around the stub. Its checks carry the `Unit` category.
+- `PaymentGatewayConformance<TFixture>`, the operation suite a gateway package derives (UC-13). Its 19 checks hold
+  the gateway, through its stub, to the contract's results (core BR-30 to BR-33), card confirmation modes and saved
+  method fields, the Brazilian-card currency rule, the refusals made before any call, idempotency keys, Pix,
+  credentials, saved-method removal, the declared method interfaces, settings under the kit prefix, log lines free of
+  what the kit used, the package's `IPaymentGatewayFactory`, unknown outcomes after a timeout, confirmations read back
+  by id and payments found by reference. A check the declaration makes moot passes without calling the gateway.
+  `IPaymentGatewayFixture.Register` now registers the package's factory too.
+- `GatewayNotificationConformance<TFixture>`, the notification suite a gateway package derives (UC-14). Its 9 checks
+  hold the gateway to core BR-39, BR-40 and BR-46: each declared kind Accepted as its type with the company's event
+  id, the object's id and the reference; the tolerance on both sides of `now`; Refused for another body's signature,
+  no signature header or an unparseable body; Ignored for the unmapped kind; header names in any case; the same event
+  id when read twice; dispute and card-saving events naming their objects; and no throw, and no stub call, on any
+  read. The stub builds each body (`IPaymentGatewayStub.NotificationBody`, `StubNotification`), and
+  `GatewayCapabilities.VerifiesByReadingBack` lets a package that reads the object back call the stub.
+- `FakePaymentGateway`, an in-memory card and Pix gateway a billing engine's tests use instead of a company (UC-15).
+  It validates every request as a gateway package does, refuses a card issued in Brazil outside BRL
+  (`SetIssuerCountry`), answers scripted results (`Script`, `ScriptActedButUnknown`) or succeeds with generated ids,
+  answers a repeated idempotency key with its first result, holds the payments, confirmations and saved methods it
+  makes (`CompleteCustomerStep` ends a pending customer step), records every call (`FakeGatewayCall`), and signs the
+  notifications it reports (`Notify`). `FakePaymentGatewayFactory` gives back the same fake for the same `account`.
+- The extension points a gateway package plugs into the kit with (UC-12): `IPaymentGatewayFixture`;
+  `IPaymentGatewayStub`, programmed with neutral `GatewayStubAnswer`s (`GatewayStubAnswerKinds`) per
+  `GatewayOperations`, reporting `GatewayStubCall`s, and setting a card's issuing country; and
+  `GatewayCapabilities`, with `GatewayMethodInterfaces` and `DocumentedNotificationKind` entries, whose `Validate()`
+  names every fault. `GatewayConformanceSuite<TFixture>`, the base of the gateway suites, runs each check as
+  `ConformanceSuite` does (`GatewayCheckContext`).
+- The test helpers, usable by the suites and by any provider's own tests (UC-11):
+  - `ProgrammableHttpHandler`, an `HttpMessageHandler` that answers queued responses matched by method and path,
+    simulates a timeout or a network failure with the exceptions `HttpClient` throws for them, answers an unmatched
+    request with a server error, and records every request (`RecordedRequest`);
+  - `LogCapture`, an `ILoggerProvider` that records every line with its arguments, open scopes and exception
+    (`CapturedLog`);
+  - `FixedClock`, a `TimeProvider` whose `now` the test sets and moves, and which never reads the system clock.
+
+[Unreleased]: https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/compare/0.1.0...develop
+[0.1.0]: https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/src/tag/0.1.0
