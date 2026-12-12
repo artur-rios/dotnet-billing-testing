@@ -46,6 +46,7 @@ owner's other `ArturRios.*` libraries.
 | Package | Version | Used by | Role |
 | --- | --- | --- | --- |
 | **ArturRios.Billing** | `0.1.0` | The kit package | The contract under test: `IBillingProvider`, the neutral records and enums, `ReferenceProof`, `ReferenceProofOptions`, `NullBillingProvider`, `BillingErrorCodes`. Each kit release states the version it references. |
+| **ArturRios.Billing.Gateway** | `0.1.0` | The kit package | The gateway contract under test: `IPaymentGateway`, `ICardGateway`, `IPixGateway`, the gateway records and results, `GatewayRequestValidator` and `GatewayErrorCodes`; also what `FakePaymentGateway` implements. Released with `ArturRios.Billing`, at the same version. |
 
 ### 3.2 Third-party
 
@@ -66,7 +67,7 @@ The kit references **no payment-provider package and no provider SDK**.
 | --- | --- | --- | --- |
 | Logging | Microsoft.Extensions.Logging abstractions | see §3.2 | The kit writes no logs of its own; it installs a capturing `ILoggerProvider` around every provider under test. |
 | Cryptography | .NET's `System.Security.Cryptography` | the platform's (§2) | Only through `ArturRios.Billing`'s `ReferenceProof`, to compute and check proofs. |
-| Error / result model | `ArturRios.Billing`'s `BillingResult<T>` and `WebhookReading` | see §3.1 | What every conformance check asserts on. |
+| Error / result model | `ArturRios.Billing`'s `BillingResult<T>` and `WebhookReading`; `ArturRios.Billing.Gateway`'s `GatewayResult<T>` and `NotificationResult` | see §3.1 | What every conformance check asserts on. |
 | Configuration | In-memory settings passed as a `Func<string, string?>` | — | The kit never reads environment variables; it hands the provider a settings reader built from the fixture's settings under a prefix the kit chooses. |
 
 ---
@@ -97,6 +98,7 @@ list of the tools and versions.
 | SDK | .NET SDK | `10.0.404` |
 | Language | C# | `latest` |
 | First-party | ArturRios.Billing | `0.1.0` |
+| First-party | ArturRios.Billing.Gateway | `0.1.0` |
 | Test library | xUnit v3 core and assertion packages | latest stable at implementation time |
 | Dependency injection | Microsoft.Extensions.DependencyInjection | latest stable at implementation time |
 | Logging | Microsoft.Extensions.Logging.Abstractions | latest stable at implementation time |

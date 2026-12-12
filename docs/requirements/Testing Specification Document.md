@@ -39,6 +39,9 @@ when the tests run in the delivery flow is defined in the
 | An extension-point type (`ProviderCapabilities`, `StubAnswer`, `ConformanceCatalog`) | Unit | `tests/Extensibility/` |
 | A helper (`ProgrammableHttpHandler`, `LogCapture`, `FixedClock`, `Sentinels`) | Unit | `tests/Helpers/` |
 | `BillingOffConformance` | Unit — run as-is against `NullBillingProvider` | `tests/Suites/` |
+| A gateway check in `PaymentGatewayConformance` or `GatewayNotificationConformance` | Unit — run against `FakePaymentGateway` through a fake gateway fixture, and against the rule-breaking gateway fake for that rule | `tests/Gateway/Suites/` |
+| A gateway extension-point type (`GatewayCapabilities`, `GatewayStubAnswer`) | Unit | `tests/Gateway/Extensibility/` |
+| `FakePaymentGateway` | Unit — its scripting, recording, idempotency, issuer country and signed notifications | `tests/Gateway/Fake/` |
 
 Deliberately **not** tested: the interfaces themselves (`IBillingProviderFixture`,
 `IBillingProviderStub`, `IWebhookSigner`), which have no behavior, and plain records with no logic beyond
@@ -55,14 +58,21 @@ src/
 ├── Suites/            ConformanceSuite, BillingResultConformance, CheckoutConformance, …
 ├── Extensibility/     IBillingProviderFixture, IBillingProviderStub, IWebhookSigner,
 │                      ProviderCapabilities, StubAnswer, StubCall, ConformanceCatalog
-└── Helpers/           ProgrammableHttpHandler, LogCapture, FixedClock, Sentinels
+├── Helpers/           ProgrammableHttpHandler, LogCapture, FixedClock, Sentinels
+└── Gateway/
+    ├── Suites/        PaymentGatewayConformance, GatewayNotificationConformance
+    ├── Extensibility/ IPaymentGatewayFixture, IPaymentGatewayStub, GatewayCapabilities,
+    │                  GatewayStubAnswer, GatewayStubCall, GatewayOperations
+    └── Fake/          FakePaymentGateway
 tests/
 ├── ArturRios.Billing.Testing.Tests.csproj
 ├── Fakes/             FakeBillingProvider, FakeFixture, FakeStub, FakeSigner,
 │                      and one rule-breaking variant per rule (e.g. ThrowsOnServerErrorFixture)
 ├── Suites/            CheckoutConformanceTests, …   (one file per suite)
 ├── Extensibility/     ProviderCapabilitiesTests, …
-└── Helpers/           ProgrammableHttpHandlerTests, LogCaptureTests, FixedClockTests, SentinelsTests
+├── Helpers/           ProgrammableHttpHandlerTests, LogCaptureTests, FixedClockTests, SentinelsTests
+└── Gateway/           Fakes/ (FakeGatewayFixture, rule-breaking gateway fakes), Suites/,
+                       Extensibility/, Fake/ (FakePaymentGatewayTests)
 ```
 
 ## 5. Naming & structure

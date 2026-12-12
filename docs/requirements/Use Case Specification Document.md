@@ -19,7 +19,12 @@ ids are those of the [System Requirements Document](System%20Requirements%20Docu
 | **Provider test project** | The xUnit test project of a provider package, run by `dotnet test` locally and in CI. Holds every capability of the kit. |
 | **Provider under test** | The `IBillingProvider` the fixture registers; the system under test of every check. |
 | **Provider stub** | The provider's stubbed API, programmed by the kit; an external system from the kit's point of view. |
-| **Kit's own test project** | The kit repository's tests, which run the suites against `NullBillingProvider`, a fake provider and rule-breaking fakes. |
+| **Kit's own test project** | The kit repository's tests, which run the suites against `NullBillingProvider`, a fake provider, `FakePaymentGateway` and rule-breaking fakes. |
+| **Gateway author** | Writes a gateway package's fixture, stub, signer and capability declaration, and derives the gateway suites. |
+| **Gateway test project** | The xUnit test project of a gateway package, such as `ArturRios.Billing.Stripe.Gateway`'s. |
+| **Gateway under test** | The `IPaymentGateway` the gateway fixture registers. |
+| **Gateway stub** | The company's stubbed API, programmed by the kit in neutral gateway terms. |
+| **Billing engine test project** | The tests of a billing engine such as Moneta, which use `FakePaymentGateway` instead of a company. |
 
 ### 1.3 Use Case Overview
 
@@ -63,6 +68,15 @@ graph LR
     A3 --> UC10
     A1 --> UC11
     A3 --> UC02
+    GA(("Gateway test project")) --> UC12
+    GA --> UC13
+    GA --> UC14
+    EN(("Billing engine test project")) --> UC15
+    A3 --> UC15
+    UC12[UC-12: Plug a gateway into the kit]
+    UC13[UC-13: Check gateway operations]
+    UC14[UC-14: Check gateway notifications]
+    UC15[UC-15: Use the fake gateway]
 ```
 
 ---
@@ -220,9 +234,9 @@ graph LR
 | **ID** | UC-05 |
 | **Name** | Check the portal and prices |
 | **Actors** | Provider test project, Provider under test, Provider stub |
-| **Description** | The kit checks that a portal session is an absolute URI and that prices come back in the contract's shape, under the catalog's codes. |
+| **Description** | The kit checks that a portal session is an absolute URI and that prices come back in the contract's shape, under the catalog's codes, with an amount in every declared currency. |
 | **Preconditions** | UC-01 is done; the suite `PortalAndPriceConformance<TFixture>` is derived. |
-| **Postconditions** | Portal and prices are checked against core BR-22. |
+| **Postconditions** | Portal and prices are checked against core BR-22 and BR-42. |
 | **Requirements** | FR-PP-01, FR-PP-02, FR-PP-03 |
 
 **Main Flow**
@@ -230,8 +244,9 @@ graph LR
 1. The kit programs the stub to accept a portal session and calls `CreatePortalSessionAsync` with a
    sentinel customer id; it asserts `Ok` with an absolute URI.
 2. The kit programs the stub with prices for every catalog entry and calls `GetPricesAsync`.
-3. The kit asserts one price per catalog plan cycle and one for the catalog product, each in minor
-   units with a three-letter currency code, the product's with no cycle.
+3. The kit asserts one price per catalog plan cycle and one for the catalog product, each with one
+   `PriceAmount` per currency the declaration lists, in minor units with a three-letter currency code,
+   the product's with no cycle.
 
 **Alternative Flows**
 
@@ -239,6 +254,7 @@ graph LR
 | --- | --- | --- |
 | AF-01 | The portal answer is not an absolute URI. | The check fails, naming the portal requirement. |
 | AF-02 | A catalog entry has no price, a price has a fractional or negative amount, or a currency is not three letters. | The check fails, naming core BR-22. |
+| AF-03 | A price lacks a declared currency, has no amount, or has two in the same currency. | The check fails, naming core BR-42. |
 
 ---
 
@@ -421,6 +437,141 @@ graph LR
 
 ---
 
+### UC-12: Plug a gateway into the kit
+
+| Field | Value |
+| --- | --- |
+| **ID** | UC-12 |
+| **Name** | Plug a gateway into the kit |
+| **Actors** | Gateway author, Gateway test project, Gateway under test, Gateway stub |
+| **Description** | A gateway package's test project supplies a gateway fixture, stub, signer and capability declaration and derives the gateway suites, so the kit can build the gateway under test against the stub. |
+| **Preconditions** | The gateway package implements `IPaymentGateway` and the method interfaces it supports; its test project references the kit. |
+| **Postconditions** | Both gateway suites run against the gateway under test, reading every expectation from the declaration. |
+| **Requirements** | FR-GP-01, FR-GP-02, FR-GP-03, FR-GP-04, FR-GP-05, FR-GP-06, FR-GP-07, FR-GP-08, FR-GP-09, FR-GP-10, FR-GP-11, FR-GP-12 |
+
+**Main Flow**
+
+1. The author implements `IPaymentGatewayFixture`: registration under the kit prefix, settings, the
+   notification secret, an `IPaymentGatewayStub` (built on `ProgrammableHttpHandler` or their own), an
+   `IWebhookSigner` and a `GatewayCapabilities` declaration.
+2. The author derives `PaymentGatewayConformance<TFixture>` and `GatewayNotificationConformance<TFixture>`.
+3. The kit validates the declaration, registers the gateway under the kit prefix, and routes its every
+   request to the stub.
+4. Each check programs the stub with neutral `GatewayStubAnswer`s and names the core rule it enforces.
+
+**Alternative Flows**
+
+| ID | Condition | Outcome |
+| --- | --- | --- |
+| AF-01 | The declaration lists no currency, no method interface, a notification kind twice, or a tolerance not above zero. | The suite fails, naming the fault. |
+| AF-02 | The gateway makes a request the stub was not programmed for. | The check fails: no check may reach a real company. |
+
+---
+
+### UC-13: Check gateway operations
+
+| Field | Value |
+| --- | --- |
+| **ID** | UC-13 |
+| **Name** | Check gateway operations |
+| **Actors** | Gateway test project, Gateway under test, Gateway stub |
+| **Description** | The kit checks every gateway operation's results, refusals, confirmation modes, the Brazilian-card currency rule, idempotency keys, Pix, credentials, settings and logging against the gateway contract. |
+| **Preconditions** | UC-12 is done; `PaymentGatewayConformance<TFixture>` is derived. |
+| **Postconditions** | The gateway is checked against core BR-30 to BR-38, BR-41 and BR-44. |
+| **Requirements** | FR-GK-01, FR-GK-02, FR-GK-03, FR-GK-04, FR-GK-05, FR-GK-06, FR-GK-07, FR-GK-08, FR-GK-09, FR-GK-10, FR-GK-11, FR-GK-12, FR-GK-13, FR-GK-14, FR-GK-15 |
+
+**Main Flow**
+
+1. For every operation, the kit programs the stub to succeed, decline, ask for the customer, fail with a
+   server error, time out, fail at the network and answer something undocumented, and asserts
+   Succeeded, Declined with the code, NeedsCustomer, and Unavailable for the rest, with nothing thrown.
+2. The kit confirms a card in each mode and asserts what each answers, the saved method's fields included.
+3. The kit sends requests the library must refuse and asserts each `billing.` code with no stub call.
+4. Where the declaration lists a currency other than BRL, the kit sets the card's issuing country to
+   Brazil and asserts `billing.card_currency_mismatch` in that currency, with no charge at the stub, and
+   success in BRL.
+5. The kit asserts each idempotency key reaches the stub unchanged, when the declaration says so.
+6. The kit checks credentials, removal of a saved method, Pix where declared, the interfaces implemented,
+   the settings under the kit prefix, and the log lines.
+
+**Alternative Flows**
+
+| ID | Condition | Outcome |
+| --- | --- | --- |
+| AF-01 | A decline answers Unavailable, or a company failure answers Declined. | The check fails, naming core BR-31 or BR-32. |
+| AF-02 | A Brazilian card is charged in USD at the stub. | The check fails, naming core BR-37. |
+| AF-03 | The gateway implements an interface it does not declare, or lacks one it declares. | The check fails, naming core BR-41. |
+| AF-04 | A log line holds a token, key, secret, reference, body or card detail. | The check fails, naming core BR-35. |
+
+---
+
+### UC-14: Check gateway notifications
+
+| Field | Value |
+| --- | --- |
+| **ID** | UC-14 |
+| **Name** | Check gateway notifications |
+| **Actors** | Gateway test project, Gateway under test |
+| **Description** | The kit checks that the gateway accepts only verified notifications, maps each declared kind to its neutral type with the company's event id, refuses the rest and ignores what it does not map. |
+| **Preconditions** | UC-12 is done; `GatewayNotificationConformance<TFixture>` is derived. |
+| **Postconditions** | The gateway is checked against core BR-39 and BR-40. |
+| **Requirements** | FR-GW-01, FR-GW-02, FR-GW-03, FR-GW-04, FR-GW-05, FR-GW-06, FR-GW-07 |
+
+**Main Flow**
+
+1. For each declared kind, the kit builds a body with the stub's builder, signs it with the fixture's
+   signer at the fixed clock's `now`, and asserts Accepted with the declared type, event id, object id and
+   reference.
+2. The kit signs a body just within and just beyond the tolerance on both sides of `now`, and asserts
+   Accepted within and Refused beyond.
+3. The kit asserts Refused for a wrong signature, a missing header and an unparseable verified body, and
+   Ignored for the declared unmapped kind.
+4. The kit reads one notification twice and asserts the same event id.
+
+**Alternative Flows**
+
+| ID | Condition | Outcome |
+| --- | --- | --- |
+| AF-01 | A header arrives in another case. | It is still found; the check passes only if reading matches. |
+| AF-02 | Reading calls the stub for a gateway not declared to verify by reading back. | The check fails, naming core BR-39. |
+
+---
+
+### UC-15: Use the fake gateway
+
+| Field | Value |
+| --- | --- |
+| **ID** | UC-15 |
+| **Name** | Use the fake gateway |
+| **Actors** | Billing engine test project, Kit's own test project |
+| **Description** | A billing engine's tests use `FakePaymentGateway` in place of a company: scripting outcomes, reading the calls made, setting a card's issuing country, and producing signed notifications; two fakes stand for two companies. |
+| **Preconditions** | The engine's test project references the kit. |
+| **Postconditions** | The engine's behaviour is tested against the gateway contract with no company and no network. |
+| **Requirements** | FR-FG-01, FR-FG-02, FR-FG-03, FR-FG-04, FR-FG-05, FR-FG-06, FR-FG-07, FR-FG-08, FR-FG-09, FR-FG-10 |
+
+**Main Flow**
+
+1. The test creates `new FakePaymentGateway("stripe-fake", ["BRL", "USD"])` and registers it as the
+   engine's gateway.
+2. It scripts the next charge: `Script(GatewayOperations.ChargeSavedMethod, GatewayResult<GatewayPayment>.Declined("card_declined"))`.
+3. The engine charges; the fake validates the request, answers the scripted result, and records the call
+   with its idempotency key.
+4. The test asserts on the engine's state and on `Calls`.
+5. The test calls `Notify(GatewayEventTypes.PaymentSucceeded, paymentId, reference, now)` and hands the
+   notification to the engine, which reads it back through the fake.
+
+**Alternative Flows**
+
+| ID | Condition | Outcome |
+| --- | --- | --- |
+| AF-01 | Nothing is scripted for an operation. | The fake answers Succeeded with generated ids. |
+| AF-02 | The test registers two fakes and scripts the first to answer Unavailable. | The engine falls back to the second; each fake records only its own calls. |
+| AF-03 | The engine repeats an idempotency key. | The fake answers the first result and records no new money movement. |
+| AF-04 | The test sets a token's issuing country to `BR` and the engine charges in USD. | Declined with `billing.card_currency_mismatch`. |
+| AF-05 | The kit's own tests run both gateway suites against the fake. | They pass. |
+
+---
+
 ## 3. Use Case — Requirements Traceability
 
 | Use Case | Requirements |
@@ -436,6 +587,10 @@ graph LR
 | UC-09: Check logging hygiene | FR-LG-01, FR-LG-02, FR-LG-03 |
 | UC-10: Check billing off | FR-NB-01, FR-NB-02, FR-NB-03 |
 | UC-11: Provide the test helpers | FR-HL-01 through FR-HL-05 |
+| UC-12: Plug a gateway into the kit | FR-GP-01 through FR-GP-12 |
+| UC-13: Check gateway operations | FR-GK-01 through FR-GK-15 |
+| UC-14: Check gateway notifications | FR-GW-01 through FR-GW-07 |
+| UC-15: Use the fake gateway | FR-FG-01 through FR-FG-10 |
 
 ---
 

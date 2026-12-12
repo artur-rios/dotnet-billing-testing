@@ -6,6 +6,10 @@ project references the kit, supplies what only the provider knows — how to bui
 its stub, how to sign a webhook, and a declaration of what it supports — and inherits every test
 that checks it behaves the way the contract says.
 
+It holds **payment gateways** (`ArturRios.Billing.Gateway`'s `IPaymentGateway`) to their contract the
+same way, and ships **`FakePaymentGateway`**, an in-memory gateway a billing engine such as Moneta tests
+against instead of a payment company.
+
 > **Status:** specification complete, implementation not started. There is no code yet: this
 > repository holds the specification, and `ArturRios.Billing.Testing` is not on nuget.org until
 > its first release, `0.1.0`.
@@ -35,18 +39,30 @@ that checks it behaves the way the contract says.
 
 ## Family
 
-`ArturRios.Billing` is one package of five, each in its own repository on Forgejo:
+The kit belongs to the `ArturRios.Billing` family, on Forgejo:
 
 | Repository | Package | Role |
 |---|---|---|
-| [`dotnet-billing`](https://git.techcraftsmen.net/artur-rios/dotnet-billing) | `ArturRios.Billing` | The contract: interface, neutral types, null provider and shared helpers |
-| [`dotnet-billing-testing`](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing) | `ArturRios.Billing.Testing` | The conformance kit every provider's tests run |
+| [`dotnet-billing`](https://git.techcraftsmen.net/artur-rios/dotnet-billing) | `ArturRios.Billing` | The provider contract: interface, neutral types, null provider and shared helpers |
+| [`dotnet-billing`](https://git.techcraftsmen.net/artur-rios/dotnet-billing) | `ArturRios.Billing.Gateway` | The payment-gateway contract a billing engine (Moneta) uses to move money |
+| [`dotnet-billing-testing`](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing) | `ArturRios.Billing.Testing` | The conformance kit every provider's and gateway's tests run, and the fake gateway |
 | [`dotnet-billing-paddle`](https://git.techcraftsmen.net/artur-rios/dotnet-billing-paddle) | `ArturRios.Billing.Paddle` | Paddle Billing, merchant of record; extracted from Heimdall |
 | [`dotnet-billing-polar`](https://git.techcraftsmen.net/artur-rios/dotnet-billing-polar) | `ArturRios.Billing.Polar` | Polar, merchant of record |
-| [`dotnet-billing-stripe`](https://git.techcraftsmen.net/artur-rios/dotnet-billing-stripe) | `ArturRios.Billing.Stripe` | Stripe, as the seller or with Managed Payments |
+| [`dotnet-billing-stripe`](https://git.techcraftsmen.net/artur-rios/dotnet-billing-stripe) | `ArturRios.Billing.Stripe` | Stripe Billing, as the seller or with Managed Payments |
+| [`dotnet-billing-stripe`](https://git.techcraftsmen.net/artur-rios/dotnet-billing-stripe) | `ArturRios.Billing.Stripe.Gateway` | Stripe behind the payment-gateway contract |
+| `dotnet-billing-moneta` (not created yet) | `ArturRios.Billing.Moneta` | Moneta behind the provider contract |
 
-They are built in that order: the contract first, then the conformance kit, then the Paddle package,
-which sets the pattern, and then Polar and Stripe.
+They are built in this order (decided on 2026-12-12, see the
+[Stripe-first billing design](https://git.techcraftsmen.net/artur-rios/moneta-docs/src/branch/develop/docs/superpowers/specs/2026-12-12-stripe-first-billing-design.md)):
+
+1. `dotnet-billing`'s two packages;
+2. this kit;
+3. the Stripe gateway package;
+4. Moneta;
+5. `ArturRios.Billing.Moneta`;
+6. Heimdall.
+
+The Paddle, Polar and Stripe Billing provider packages come after.
 
 ## Specifications
 
@@ -122,6 +138,7 @@ request is opened.
 | [M-03 — Operation checks](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/106) | The kit checks a provider's results, checkouts, subscription operations, portal and prices. | M-01, M-02 | 4 | 0 / 4 closed |
 | [M-04 — Webhook and security checks](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/107) | The kit checks webhook reading, the reference proof, and that no id or secret is logged. | M-01, M-02 | 3 | 0 / 3 closed |
 | [M-05 — Settings and billing off](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/108) | The kit checks settings and registration, and holds `NullBillingProvider` to billing off. | M-01, M-02 | 2 | 0 / 2 closed |
+| [M-06 — Gateway checks](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/132) | A gateway package's test project can plug in and is held to the gateway contract, and a billing engine's tests can use `FakePaymentGateway`. | M-01, M-02 | 4 | 0 / 4 closed |
 
 The counts are as of when the milestones were created. The milestone pages on Forgejo are the live
 view.
@@ -164,6 +181,15 @@ view.
 |---|---|---|---|
 | [#11](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/11) | UC-08 — Check settings and registration | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
 | [#12](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/12) | UC-10 — Check billing off | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+
+### M-06 — Gateway checks
+
+| Issue | Work | Spec | Status |
+|---|---|---|---|
+| [#14](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/14) | UC-12 — Plug a gateway into the kit | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+| [#15](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/15) | UC-13 — Check gateway operations | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+| [#16](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/16) | UC-14 — Check gateway notifications | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+| [#17](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/17) | UC-15 — Use the fake gateway | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
 
 ## Contributing
 

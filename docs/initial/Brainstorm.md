@@ -126,3 +126,19 @@ Candidates, each one a rule of the core's business rules that a provider could b
 3. Ask the open questions above. Don't guess the answers into code.
 4. Keep this file as the record of the starting point. Write decisions into `CHANGELOG.md`, the README
    and the docs site, not here.
+
+## Decided on 2026-12-12
+
+Billing starts with Stripe, run by Moneta, the owner's own billing engine, built on the family (see the
+[Stripe-first billing design](https://git.techcraftsmen.net/artur-rios/moneta-docs/src/branch/develop/docs/superpowers/specs/2026-12-12-stripe-first-billing-design.md)). `ArturRios.Billing` gained a second package,
+`ArturRios.Billing.Gateway`, with `IPaymentGateway`: what an engine that owns its subscriptions needs
+from a payment company. The kit follows:
+
+- **Gateway suites.** `PaymentGatewayConformance<TFixture>` and `GatewayNotificationConformance<TFixture>`,
+  with a gateway fixture, stub and capability declaration built like the provider ones. Every gateway
+  package (Stripe first) runs them.
+- **A fake gateway.** `FakePaymentGateway`, in memory, scripted, recording its calls and signing its
+  notifications, so Moneta's tests need no company, and two fakes test fallback.
+- **Prices in several currencies.** The price checks expect one amount per declared currency.
+- **Build order:** the kit is second, after `dotnet-billing`'s two packages, and before the Stripe gateway.
+
