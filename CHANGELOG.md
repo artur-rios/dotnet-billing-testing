@@ -24,6 +24,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `LogCapture`, with the fixture's settings under a fresh kit prefix (`CheckContext`). A check fails, naming the
   rule, when the capability declaration is invalid, when registration fails, when the settings do not map a catalog
   code the check uses, and when the provider sends a request around the stub. Its checks carry the `Unit` category.
+- `FakePaymentGateway`, an in-memory card and Pix gateway a billing engine's tests use instead of a company (UC-15).
+  It validates every request as a gateway package does, refuses a card issued in Brazil outside BRL
+  (`SetIssuerCountry`), answers scripted results (`Script`, `ScriptActedButUnknown`) or succeeds with generated ids,
+  answers a repeated idempotency key with its first result, holds the payments, confirmations and saved methods it
+  makes (`CompleteCustomerStep` ends a pending customer step), records every call (`FakeGatewayCall`), and signs the
+  notifications it reports (`Notify`). `FakePaymentGatewayFactory` gives back the same fake for the same `account`.
 - The extension points a gateway package plugs into the kit with (UC-12): `IPaymentGatewayFixture`;
   `IPaymentGatewayStub`, programmed with neutral `GatewayStubAnswer`s (`GatewayStubAnswerKinds`) per
   `GatewayOperations`, reporting `GatewayStubCall`s, and setting a card's issuing country; and
