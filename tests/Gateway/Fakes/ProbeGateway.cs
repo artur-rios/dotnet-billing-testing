@@ -40,6 +40,8 @@ public sealed class ProbeGatewayStub : IPaymentGatewayStub
 
     public void SetIssuerCountry(string token, string country) => IssuerCountries[token] = country;
 
+    public string NotificationBody(StubNotification notification) => notification.EventId;
+
     public GatewayStubAnswer Serve(GatewayStubCall call)
     {
         lock (_gate)

@@ -28,6 +28,12 @@ public sealed record GatewayCapabilities
     public required string UnmappedKind { get; init; }
 
     /// <summary>
+    /// Whether the package verifies a notification by reading its object back from the company, so reading one may
+    /// call the stub; false unless set.
+    /// </summary>
+    public bool VerifiesByReadingBack { get; init; }
+
+    /// <summary>
     /// Lists the declaration's faults: no currency, no method interface, a notification kind listed twice, or a
     /// notification tolerance that is not greater than zero.
     /// </summary>
