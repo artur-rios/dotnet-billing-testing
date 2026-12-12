@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `GatewayCapabilities.PreparesCardEntryLocally` declares a gateway that prepares card entry without calling the
+  company, as Stripe's Payment Element allows. The decline and failure checks then leave card entry out, and a new
+  check, `CardEntryPreparedLocallyNeverReachesTheStub`, asserts card entry answers Succeeded with no stub call
+  whatever the stub is programmed to answer.
+
 ## [0.1.0] - 2026-12-12
 
 References `ArturRios.Billing` 0.1.0 and `ArturRios.Billing.Gateway` 0.1.0.

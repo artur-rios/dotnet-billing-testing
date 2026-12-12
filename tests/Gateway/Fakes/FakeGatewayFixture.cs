@@ -129,6 +129,8 @@ public sealed class FakeGatewayStub(FakePaymentGateway fake) : IPaymentGatewaySt
 public enum Breaks
 {
     None,
+    PreparesCardEntryLocally,
+    PreparesCardEntryForAnotherCompany,
     DeclinedAsUnavailable,
     FailureAsDeclined,
     NeedsCustomerAsUnavailable,
@@ -201,13 +203,16 @@ public class FakeGatewayFixture : IPaymentGatewayFixture
         NotificationTolerance = FakePaymentGateway.NotificationTolerance,
         NotificationKinds = Kinds,
         UnmappedKind = "AccountUpdated",
-        VerifiesByReadingBack = ReadsBack
+        VerifiesByReadingBack = ReadsBack,
+        PreparesCardEntryLocally = PreparesLocally
     };
 
     protected virtual IReadOnlyList<DocumentedNotificationKind> Kinds =>
         [.. Enum.GetValues<GatewayEventTypes>().Select(type => new DocumentedNotificationKind(type.ToString(), type))];
 
     protected virtual bool ReadsBack => false;
+
+    protected virtual bool PreparesLocally => false;
 
     protected IPaymentGatewayFactory Factory { get; }
 
@@ -470,6 +475,34 @@ public sealed class ReadsBackFixture : FakeGatewayFixture
     protected override Breaks Breaks => Breaks.CallsStubOnRead;
 
     protected override bool ReadsBack => true;
+}
+
+/// <summary>Prepares card entry without calling the stub, and declares it.</summary>
+public sealed class LocalCardEntryFixture : FakeGatewayFixture
+{
+    protected override Breaks Breaks => Breaks.PreparesCardEntryLocally;
+
+    protected override bool PreparesLocally => true;
+}
+
+/// <summary>Prepares card entry without calling the stub, and does not declare it.</summary>
+public sealed class UndeclaredLocalCardEntryFixture : FakeGatewayFixture
+{
+    protected override Breaks Breaks => Breaks.PreparesCardEntryLocally;
+}
+
+/// <summary>Prepares card entry without calling the stub, as declared, but for another company.</summary>
+public sealed class LocalCardEntryForAnotherCompanyFixture : FakeGatewayFixture
+{
+    protected override Breaks Breaks => Breaks.PreparesCardEntryForAnotherCompany;
+
+    protected override bool PreparesLocally => true;
+}
+
+/// <summary>Declares card entry prepared without calling the company, yet calls the stub for it.</summary>
+public sealed class CallingCardEntryFixture : FakeGatewayFixture
+{
+    protected override bool PreparesLocally => true;
 }
 
 public sealed class WrongTypeFixture : FakeGatewayFixture

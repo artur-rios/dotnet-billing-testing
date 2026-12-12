@@ -1,3 +1,5 @@
+using ArturRios.Billing.Gateway;
+
 namespace ArturRios.Billing.Testing;
 
 /// <summary>
@@ -32,6 +34,13 @@ public sealed record GatewayCapabilities
     /// call the stub; false unless set.
     /// </summary>
     public bool VerifiesByReadingBack { get; init; }
+
+    /// <summary>
+    /// Whether the package prepares a card entry without calling the company, so the company's answers cannot reach
+    /// <see cref="ICardGateway.PrepareCardEntryAsync(CardEntryRequest, CancellationToken)"/>: the kit then checks it answers Succeeded with no call to the stub,
+    /// rather than passing on the stub's declines and failures; false unless set.
+    /// </summary>
+    public bool PreparesCardEntryLocally { get; init; }
 
     /// <summary>
     /// Lists the declaration's faults: no currency, no method interface, a notification kind listed twice, or a

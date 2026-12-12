@@ -56,12 +56,15 @@ public abstract class PaymentGatewayConformance<TFixture> : GatewayConformanceSu
         }
     });
 
-    /// <summary>FR-GK-02: every operation answers Declined with the stub's code when the stub declines (core BR-31).</summary>
+    /// <summary>
+    /// FR-GK-02: every operation the company answers answers Declined with the stub's code when the stub declines
+    /// (core BR-31).
+    /// </summary>
     [Fact]
     public Task EveryOperationAnswersDeclinedWithTheStubsCode() => CheckAsync(async check =>
     {
         var kit = new GatewayDriver(check);
-        foreach (var operation in kit.Operations)
+        foreach (var operation in kit.StubbedOperations)
         {
             var answer = await kit.RunAsync(operation, GatewayStubAnswer.Declined(KitDeclineCode));
             if (answer.Outcome != GatewayOutcomes.Declined || answer.Code != KitDeclineCode)
@@ -112,14 +115,14 @@ public abstract class PaymentGatewayConformance<TFixture> : GatewayConformanceSu
     });
 
     /// <summary>
-    /// FR-GK-04: every operation answers Unavailable when the stub answers a server error, times out, fails at the
-    /// network or gives an undocumented answer (core BR-32).
+    /// FR-GK-04: every operation the company answers answers Unavailable when the stub answers a server error, times
+    /// out, fails at the network or gives an undocumented answer (core BR-32).
     /// </summary>
     [Fact]
     public Task EveryOperationAnswersUnavailableWhenTheCompanyFails() => CheckAsync(async check =>
     {
         var kit = new GatewayDriver(check);
-        foreach (var operation in kit.Operations)
+        foreach (var operation in kit.StubbedOperations)
         {
             foreach (var (stubAnswer, description) in CompanyFailures)
             {
@@ -691,6 +694,44 @@ public abstract class PaymentGatewayConformance<TFixture> : GatewayConformanceSu
         {
             Fail(GatewayRules.IdempotencyKey, "a reference the stub does not hold to answer Succeeded with no payment",
                 $"it answered {missing}");
+        }
+    });
+
+    /// <summary>
+    /// FR-GK-20: a gateway declared to prepare card entry without calling the company answers Succeeded with a card
+    /// entry for its company, with no call to the stub, whatever the stub was programmed to answer (kit BR-24).
+    /// </summary>
+    [Fact]
+    public Task CardEntryPreparedLocallyNeverReachesTheStub() => CheckAsync(async check =>
+    {
+        var kit = new GatewayDriver(check);
+        if (!kit.HasCard || !check.Capabilities.PreparesCardEntryLocally)
+        {
+            return;
+        }
+
+        GatewayStubAnswer[] answers =
+        [
+            GatewayStubAnswer.Succeeded(), GatewayStubAnswer.Declined(KitDeclineCode), GatewayStubAnswer.NeedsCustomer(),
+            GatewayStubAnswer.NotFound(), .. CompanyFailures.Select(failure => failure.Answer)
+        ];
+        foreach (var stubAnswer in answers)
+        {
+            var mark = check.Stub.Calls.Count;
+            var answer = await kit.RunAsync(GatewayOperations.PrepareCardEntry, stubAnswer);
+            var expected =
+                $"PrepareCardEntry, declared to prepare card entry without calling the company, to answer Succeeded with a card entry for {check.Capabilities.Company} and reach no stub call when the stub is programmed with {stubAnswer.Kind}";
+            if (kit.Since(mark) is { Count: > 0 } calls)
+            {
+                Fail(KitRules.GatewayDeclaration, expected,
+                    $"the stub received {string.Join(", ", calls.Select(call => call.Operation))}");
+            }
+
+            if (answer is not { Outcome: GatewayOutcomes.Succeeded, Value: CardEntry entry } ||
+                entry.Company != check.Capabilities.Company)
+            {
+                Fail(KitRules.GatewayDeclaration, expected, $"it answered {answer}");
+            }
         }
     });
 

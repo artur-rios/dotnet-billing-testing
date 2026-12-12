@@ -481,7 +481,7 @@ graph LR
 | **Description** | The kit checks every gateway operation's results, refusals, confirmation modes, the Brazilian-card currency rule, idempotency keys, Pix, credentials, settings and logging against the gateway contract. |
 | **Preconditions** | UC-12 is done; `PaymentGatewayConformance<TFixture>` is derived. |
 | **Postconditions** | The gateway is checked against core BR-30 to BR-38, BR-41, BR-44, BR-45 and BR-46. |
-| **Requirements** | FR-GK-01, FR-GK-02, FR-GK-03, FR-GK-04, FR-GK-05, FR-GK-06, FR-GK-07, FR-GK-08, FR-GK-09, FR-GK-10, FR-GK-11, FR-GK-12, FR-GK-13, FR-GK-14, FR-GK-15, FR-GK-16, FR-GK-17, FR-GK-18, FR-GK-19 |
+| **Requirements** | FR-GK-01, FR-GK-02, FR-GK-03, FR-GK-04, FR-GK-05, FR-GK-06, FR-GK-07, FR-GK-08, FR-GK-09, FR-GK-10, FR-GK-11, FR-GK-12, FR-GK-13, FR-GK-14, FR-GK-15, FR-GK-16, FR-GK-17, FR-GK-18, FR-GK-19, FR-GK-20 |
 
 **Main Flow**
 
@@ -513,6 +513,7 @@ graph LR
 | AF-03 | The gateway implements an interface it does not declare, or lacks one it declares. | The check fails, naming core BR-41. |
 | AF-04 | A log line holds a token, key, secret, reference, body or card detail. | The check fails, naming core BR-35. |
 | AF-05 | A timed-out charge answers Unavailable with `OutcomeUnknown` false. | The check fails, naming core BR-32. |
+| AF-06 | The declaration says card entry is prepared without calling the company. | The decline and failure checks leave card entry out; card entry must answer Succeeded with no stub call whatever the stub is programmed to answer, or the check fails, naming kit BR-24. |
 
 ---
 
@@ -602,7 +603,7 @@ graph LR
 | UC-10: Check billing off | FR-NB-01, FR-NB-02, FR-NB-03 |
 | UC-11: Provide the test helpers | FR-HL-01 through FR-HL-05 |
 | UC-12: Plug a gateway into the kit | FR-GP-01 through FR-GP-12 |
-| UC-13: Check gateway operations | FR-GK-01 through FR-GK-19 |
+| UC-13: Check gateway operations | FR-GK-01 through FR-GK-20 |
 | UC-14: Check gateway notifications | FR-GW-01 through FR-GW-08 |
 | UC-15: Use the fake gateway | FR-FG-01 through FR-FG-13 |
 
