@@ -26,8 +26,10 @@ public interface IPaymentGatewayFixture
     GatewayCapabilities Capabilities { get; }
 
     /// <summary>
-    /// Registers the gateway under test, as an <see cref="IPaymentGateway"/>, reading its settings under
-    /// <paramref name="prefix"/> and routing every request it makes to <see cref="Stub"/>.
+    /// Registers the gateway under test, as an <see cref="IPaymentGateway"/>, and the package's
+    /// <see cref="IPaymentGatewayFactory"/>, reading its settings under <paramref name="prefix"/> and routing every
+    /// request they make to <see cref="Stub"/>. The kit may call it more than once on one fixture, each time into a
+    /// fresh service collection.
     /// </summary>
     /// <param name="services">The service collection to register into.</param>
     /// <param name="read">Reads a setting by its full name; null when it is not set.</param>

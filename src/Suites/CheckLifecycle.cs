@@ -39,11 +39,7 @@ internal sealed class CheckLifecycle
 
     public ServiceProvider Build(Action<IServiceCollection> register, string registrationRule)
     {
-        var services = new ServiceCollection();
-        services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(Logs));
-        services.AddSingleton<TimeProvider>(Clock);
-        services.ConfigureHttpClientDefaults(client =>
-            client.ConfigurePrimaryHttpMessageHandler(() => new StubsOnlyGuard(_bypasses)));
+        var services = Services();
         try
         {
             register(services);
@@ -55,6 +51,18 @@ internal sealed class CheckLifecycle
         }
 
         return services.BuildServiceProvider();
+    }
+
+    // The services every check registers into before its fixture: logging into Logs, the clock, and the
+    // stubs-only guard under every IHttpClientFactory client.
+    public ServiceCollection Services()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(Logs));
+        services.AddSingleton<TimeProvider>(Clock);
+        services.ConfigureHttpClientDefaults(client =>
+            client.ConfigurePrimaryHttpMessageHandler(() => new StubsOnlyGuard(_bypasses)));
+        return services;
     }
 
     public static T Resolve<T>(ServiceProvider services, string registrationRule) where T : class =>
