@@ -61,7 +61,7 @@ internal sealed class GatewayDriver
             GatewayOperations.ChargeSavedMethod,
             .. HasPix ? new[] { GatewayOperations.StartPixPayment } : [],
             GatewayOperations.Refund, GatewayOperations.GetPayment, GatewayOperations.FindPayment,
-            GatewayOperations.RemoveSavedMethod
+            GatewayOperations.GetSavedMethod, GatewayOperations.RemoveSavedMethod
         ];
         StubbedOperations = check.Capabilities.PreparesCardEntryLocally
             ? [.. Operations.Where(operation => operation != GatewayOperations.PrepareCardEntry)]
@@ -214,6 +214,10 @@ internal sealed class GatewayDriver
             case GatewayOperations.FindPayment:
                 var (_, reference) = await ChargedAsync();
                 call = () => CallAsync(operation, () => _check.Gateway.FindPaymentAsync(reference, token));
+                break;
+            case GatewayOperations.GetSavedMethod:
+                var read = Next("method");
+                call = () => CallAsync(operation, () => _check.Gateway.GetSavedMethodAsync(read, token));
                 break;
             case GatewayOperations.RemoveSavedMethod:
                 var method = Next("method");

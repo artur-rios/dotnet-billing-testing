@@ -106,6 +106,9 @@ public sealed class ProbeGateway(
     public Task<GatewayResult<GatewayPayment?>> FindPaymentAsync(string reference,
         CancellationToken cancellationToken) => Task.FromResult(GatewayResult<GatewayPayment?>.Unavailable());
 
+    public Task<GatewayResult<SavedMethod>> GetSavedMethodAsync(string methodToken,
+        CancellationToken cancellationToken) => Task.FromResult(GatewayResult<SavedMethod>.Unavailable());
+
     public Task<GatewayResult<bool>> RemoveSavedMethodAsync(string methodToken,
         CancellationToken cancellationToken) => Task.FromResult(GatewayResult<bool>.Unavailable());
 

@@ -313,6 +313,37 @@ public abstract class PaymentGatewayConformance<TFixture> : GatewayConformanceSu
     });
 
     /// <summary>
+    /// FR-GK-21: reading a saved method answers Succeeded with the method the token names, its issuing country given,
+    /// when the stub holds it, and Declined when the stub does not know it (core BR-30).
+    /// </summary>
+    [Fact]
+    public Task SavedMethodsAreReadBackByToken() => CheckAsync(async check =>
+    {
+        var kit = new GatewayDriver(check);
+        var held = kit.Next("method");
+        check.Stub.Answer(GatewayOperations.GetSavedMethod, GatewayStubAnswer.Succeeded());
+        var answer = await kit.CallAsync(GatewayOperations.GetSavedMethod,
+            () => check.Gateway.GetSavedMethodAsync(held, check.CancellationToken));
+        if (answer is not { Outcome: GatewayOutcomes.Succeeded, Value: SavedMethod method } || method.Token != held ||
+            string.IsNullOrWhiteSpace(method.IssuerCountry))
+        {
+            Fail(GatewayRules.Result,
+                "GetSavedMethod to answer Succeeded with the method it was asked for, its issuing country given, when the stub holds it",
+                $"it answered {answer}");
+        }
+
+        var unknown = kit.Next("method");
+        check.Stub.Answer(GatewayOperations.GetSavedMethod, GatewayStubAnswer.NotFound());
+        var refused = await kit.CallAsync(GatewayOperations.GetSavedMethod,
+            () => check.Gateway.GetSavedMethodAsync(unknown, check.CancellationToken));
+        if (refused.Outcome != GatewayOutcomes.Declined)
+        {
+            Fail(GatewayRules.Result, "GetSavedMethod for a method the stub does not know to answer Declined",
+                $"it answered {refused}");
+        }
+    });
+
+    /// <summary>
     /// FR-GK-11: checking credentials answers Succeeded with true when the stub accepts them, and Declined when it
     /// refuses them (core BR-31).
     /// </summary>
@@ -745,6 +776,7 @@ public abstract class PaymentGatewayConformance<TFixture> : GatewayConformanceSu
                 (answer.Value is CardConfirmation { Payment: not null }, "a complete confirmation with its payment"),
             GatewayOperations.StartPixPayment => (answer.Value is PixCharge, "a Pix charge"),
             GatewayOperations.Refund => (answer.Value is GatewayRefund, "a refund"),
+            GatewayOperations.GetSavedMethod => (answer.Value is SavedMethod, "a saved method"),
             _ => (answer.Value is GatewayPayment { State: GatewayPaymentStates.Succeeded }, "a succeeded payment")
         };
 

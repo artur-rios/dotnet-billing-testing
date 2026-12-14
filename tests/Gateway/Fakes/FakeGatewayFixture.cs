@@ -54,6 +54,9 @@ public sealed class FakeGatewayStub(FakePaymentGateway fake) : IPaymentGatewaySt
             case GatewayStubAnswerKinds.Succeeded when operation is GatewayOperations.GetCardConfirmation:
                 fake.CompletePendingSteps(succeeded: true);
                 break;
+            case GatewayStubAnswerKinds.Succeeded when operation is GatewayOperations.GetSavedMethod:
+                fake.HoldNextReadMethod();
+                break;
             case GatewayStubAnswerKinds.Succeeded:
             case GatewayStubAnswerKinds.NeedsCustomer when operation is GatewayOperations.GetCardConfirmation:
                 break;
@@ -107,6 +110,9 @@ public sealed class FakeGatewayStub(FakePaymentGateway fake) : IPaymentGatewaySt
             case GatewayOperations.FindPayment:
                 fake.Script(operation, Make<GatewayPayment?>(scripted));
                 break;
+            case GatewayOperations.GetSavedMethod:
+                fake.Script(operation, Make<SavedMethod>(scripted));
+                break;
             default:
                 fake.Script(operation, Make<GatewayPayment>(scripted));
                 break;
@@ -141,6 +147,7 @@ public enum Breaks
     CallsBeforeValidating,
     RewritesKeys,
     RemovesAnything,
+    ReadsAnotherMethod,
     AcceptsAnyCredentials,
     ShiftsPixExpiry,
     LogsReferences,
@@ -337,6 +344,11 @@ public sealed class RewritesKeysFixture : FakeGatewayFixture
 public sealed class RemovesAnythingFixture : FakeGatewayFixture
 {
     protected override Breaks Breaks => Breaks.RemovesAnything;
+}
+
+public sealed class ReadsAnotherMethodFixture : FakeGatewayFixture
+{
+    protected override Breaks Breaks => Breaks.ReadsAnotherMethod;
 }
 
 public sealed class AcceptsAnyCredentialsFixture : FakeGatewayFixture

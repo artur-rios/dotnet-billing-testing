@@ -13,7 +13,7 @@ public class GatewayOperationsTests
         Assert.Equal(
         [
             "CheckCredentials", "PrepareCardEntry", "ConfirmCard", "GetCardConfirmation", "ChargeSavedMethod",
-            "StartPixPayment", "Refund", "GetPayment", "FindPayment", "RemoveSavedMethod", "ReadNotification"
+            "StartPixPayment", "Refund", "GetPayment", "FindPayment", "GetSavedMethod", "RemoveSavedMethod", "ReadNotification"
         ], operations);
     }
 }
