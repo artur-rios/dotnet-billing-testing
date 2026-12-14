@@ -25,6 +25,8 @@ public class PaymentGatewayConformanceTests
         { "to reach no stub call", "the stub received", () => Over<CallsBeforeValidatingFixture>().RefusedRequestsNeverReachTheStub() },
         { "Core BR-34", "-rewritten", () => Over<RewritesKeysFixture>().IdempotencyKeysReachTheStubUnchanged() },
         { "Core BR-30", "Succeeded with false", () => Over<RemovesAnythingFixture>().RemovingASavedMethodSaysWhetherItWasThere() },
+        { "Core BR-30", "the method it was asked for", () => Over<ReadsAnotherMethodFixture>().SavedMethodsAreReadBackByToken() },
+        { "Core BR-30", "does not know to answer Declined", () => Over<UnknownIdsUnavailableFixture>().SavedMethodsAreReadBackByToken() },
         { "Core BR-31", "kit_credentials_refused", () => Over<AcceptsAnyCredentialsFixture>().CredentialsAreCheckedAtTheCompany() },
         { "Core BR-38", "the expiry it asked for", () => Over<ShiftsPixExpiryFixture>().PixChargesCarryAPayloadAndTheirExpiry() },
         { "Core BR-41", "to implement IPixGateway, as declared", () => Over<UndeclaredInterfaceFixture>().TheGatewayImplementsExactlyItsDeclaredInterfaces() },

@@ -111,6 +111,20 @@ public sealed class BrokenGateway(FakePaymentGateway fake, Breaks breaks, ILogge
         };
     }
 
+    public async Task<GatewayResult<SavedMethod>> GetSavedMethodAsync(string methodToken,
+        CancellationToken cancellationToken)
+    {
+        var result = await fake.GetSavedMethodAsync(methodToken, cancellationToken);
+        return breaks switch
+        {
+            Breaks.ReadsAnotherMethod when result.Value is { } method =>
+                GatewayResult<SavedMethod>.Succeeded(method with { Token = "pm_another" }),
+            Breaks.UnknownIdsUnavailable when result.Code == FakePaymentGateway.NotFoundCode =>
+                GatewayResult<SavedMethod>.Unavailable(),
+            _ => Bend(result)
+        };
+    }
+
     public async Task<GatewayResult<bool>> RemoveSavedMethodAsync(string methodToken,
         CancellationToken cancellationToken)
     {
@@ -262,6 +276,9 @@ public abstract class DelegatingGateway(FakePaymentGateway fake) : IPaymentGatew
 
     public Task<GatewayResult<GatewayPayment?>> FindPaymentAsync(string reference,
         CancellationToken cancellationToken) => fake.FindPaymentAsync(reference, cancellationToken);
+
+    public Task<GatewayResult<SavedMethod>> GetSavedMethodAsync(string methodToken,
+        CancellationToken cancellationToken) => fake.GetSavedMethodAsync(methodToken, cancellationToken);
 
     public Task<GatewayResult<bool>> RemoveSavedMethodAsync(string methodToken,
         CancellationToken cancellationToken) => fake.RemoveSavedMethodAsync(methodToken, cancellationToken);

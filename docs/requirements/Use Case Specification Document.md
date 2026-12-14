@@ -481,7 +481,7 @@ graph LR
 | **Description** | The kit checks every gateway operation's results, refusals, confirmation modes, the Brazilian-card currency rule, idempotency keys, Pix, credentials, settings and logging against the gateway contract. |
 | **Preconditions** | UC-12 is done; `PaymentGatewayConformance<TFixture>` is derived. |
 | **Postconditions** | The gateway is checked against core BR-30 to BR-38, BR-41, BR-44, BR-45 and BR-46. |
-| **Requirements** | FR-GK-01, FR-GK-02, FR-GK-03, FR-GK-04, FR-GK-05, FR-GK-06, FR-GK-07, FR-GK-08, FR-GK-09, FR-GK-10, FR-GK-11, FR-GK-12, FR-GK-13, FR-GK-14, FR-GK-15, FR-GK-16, FR-GK-17, FR-GK-18, FR-GK-19, FR-GK-20 |
+| **Requirements** | FR-GK-01, FR-GK-02, FR-GK-03, FR-GK-04, FR-GK-05, FR-GK-06, FR-GK-07, FR-GK-08, FR-GK-09, FR-GK-10, FR-GK-11, FR-GK-12, FR-GK-13, FR-GK-14, FR-GK-15, FR-GK-16, FR-GK-17, FR-GK-18, FR-GK-19, FR-GK-20, FR-GK-21 |
 
 **Main Flow**
 
@@ -494,7 +494,7 @@ graph LR
    Brazil and asserts `billing.card_currency_mismatch` in that currency, with no charge at the stub, and
    success in BRL.
 5. The kit asserts each idempotency key reaches the stub unchanged, when the declaration says so.
-6. The kit checks credentials, removal of a saved method, Pix where declared, the interfaces implemented,
+6. The kit checks credentials, reading and removal of a saved method, Pix where declared, the interfaces implemented,
    the settings under the kit prefix, and the log lines.
 7. The kit creates a gateway through the package's factory from the fixture's credentials and checks it
    answers like the registered one; then it leaves out or empties each credential field in turn and
@@ -559,7 +559,7 @@ graph LR
 | **Description** | A billing engine's tests use `FakePaymentGateway` in place of a company: scripting outcomes, reading the calls made, setting a card's issuing country, and producing signed notifications; two fakes stand for two companies. |
 | **Preconditions** | The engine's test project references the kit. |
 | **Postconditions** | The engine's behaviour is tested against the gateway contract with no company and no network. |
-| **Requirements** | FR-FG-01, FR-FG-02, FR-FG-03, FR-FG-04, FR-FG-05, FR-FG-06, FR-FG-07, FR-FG-08, FR-FG-09, FR-FG-10, FR-FG-11, FR-FG-12, FR-FG-13 |
+| **Requirements** | FR-FG-01, FR-FG-02, FR-FG-03, FR-FG-04, FR-FG-05, FR-FG-06, FR-FG-07, FR-FG-08, FR-FG-09, FR-FG-10, FR-FG-11, FR-FG-12, FR-FG-13, FR-FG-14 |
 
 **Main Flow**
 
@@ -580,6 +580,7 @@ graph LR
 | AF-02 | The test registers two fakes and scripts the first to answer Unavailable with `OutcomeUnknown` false. | The engine falls back to the second; each fake records only its own calls. |
 | AF-07 | The test calls `ScriptActedButUnknown(GatewayOperations.ChargeSavedMethod)` on the first fake. | The fake records the payment and answers Unavailable with `OutcomeUnknown` true; the engine finds the payment (`FindPaymentAsync`) and charges nothing at the second. |
 | AF-08 | The test scripts `ConfirmCard` to answer NeedsCustomer in Save mode, then calls `CompleteCustomerStep`. | `GetCardConfirmationAsync` answers NeedsCustomer before, and the saved method after; `Notify(MethodSaved, confirmationId, …)` reports it. |
+| AF-09 | The test calls `HoldSavedMethod` with a saved card's new expiry, then `Notify(MethodUpdated, methodToken, null, now)`. | `GetSavedMethodAsync` answers the new expiry, so the engine can take it. |
 | AF-03 | The engine repeats an idempotency key. | The fake answers the first result and records no new money movement. |
 | AF-04 | The test sets a token's issuing country to `BR` and the engine charges in USD. | Declined with `billing.card_currency_mismatch`. |
 | AF-05 | The kit's own tests run both gateway suites against the fake. | They pass. |
@@ -603,9 +604,9 @@ graph LR
 | UC-10: Check billing off | FR-NB-01, FR-NB-02, FR-NB-03 |
 | UC-11: Provide the test helpers | FR-HL-01 through FR-HL-05 |
 | UC-12: Plug a gateway into the kit | FR-GP-01 through FR-GP-12 |
-| UC-13: Check gateway operations | FR-GK-01 through FR-GK-20 |
+| UC-13: Check gateway operations | FR-GK-01 through FR-GK-21 |
 | UC-14: Check gateway notifications | FR-GW-01 through FR-GW-08 |
-| UC-15: Use the fake gateway | FR-FG-01 through FR-FG-13 |
+| UC-15: Use the fake gateway | FR-FG-01 through FR-FG-14 |
 
 ---
 
