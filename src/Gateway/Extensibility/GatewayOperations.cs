@@ -32,6 +32,9 @@ public enum GatewayOperations
     /// <summary><see cref="IPaymentGateway.FindPaymentAsync"/>.</summary>
     FindPayment,
 
+    /// <summary><see cref="IPaymentGateway.GetSavedMethodAsync"/>.</summary>
+    GetSavedMethod,
+
     /// <summary><see cref="IPaymentGateway.RemoveSavedMethodAsync"/>.</summary>
     RemoveSavedMethod,
 

@@ -7,6 +7,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+References `ArturRios.Billing` 0.2.0 and `ArturRios.Billing.Gateway` 0.2.0.
+
+### Added
+
+- `GatewayOperations.GetSavedMethod`, and the conformance check `SavedMethodsAreReadBackByToken` (FR-GK-21):
+  `GetSavedMethodAsync` answers the method whose token it was given when the stub holds it, and Declined when the
+  stub answers NotFound. The operation also joins the checks every operation runs.
+- `FakePaymentGateway.GetSavedMethodAsync` answers the methods the fake holds, and `HoldSavedMethod` holds a method
+  with new card details, so an engine's test can stand in for a company-side card update before notifying
+  MethodUpdated (FR-FG-14).
+
+### Upgrading from 0.2.x
+
+- A gateway package's stub answers `GatewayOperations.GetSavedMethod`: Succeeded with a saved method for the token
+  asked for, and the usual decline, not-found and failure answers.
+
 ## [0.2.0] - 2026-12-12
 
 References `ArturRios.Billing` 0.1.0 and `ArturRios.Billing.Gateway` 0.1.0.

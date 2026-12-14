@@ -924,4 +924,117 @@ public class FakePaymentGatewayTests
         Assert.ThrowsAny<ArgumentException>(() => fake.SetIssuerCountry("", "BR"));
         Assert.ThrowsAny<ArgumentException>(() => fake.SetIssuerCountry("pm_1", " "));
     }
+
+    [Fact]
+    public async Task GivenASavedMethod_WhenItIsRead_ThenItAnswersTheMethodAsSaved()
+    {
+        // Given
+        var fake = new FakePaymentGateway();
+        var saved = (await fake.ConfirmCardAsync(Confirmation(CardEntryModes.Save), Token)).Value!.Method!;
+
+        // When
+        var result = await fake.GetSavedMethodAsync(saved.Token, Token);
+
+        // Then
+        Assert.Equal(GatewayOutcomes.Succeeded, result.Outcome);
+        Assert.Equal(saved, result.Value);
+        Assert.Equal(GatewayOperations.GetSavedMethod, fake.Calls[^1].Operation);
+    }
+
+    [Theory]
+    [InlineData("pm_unknown")]
+    [InlineData("")]
+    public async Task GivenATokenTheFakeDoesNotHold_WhenItIsRead_ThenItIsDeclinedAsNotFound(string token)
+    {
+        // Given
+        var fake = new FakePaymentGateway();
+
+        // When
+        var result = await fake.GetSavedMethodAsync(token, Token);
+
+        // Then
+        Assert.Equal(GatewayOutcomes.Declined, result.Outcome);
+        Assert.Equal(FakePaymentGateway.NotFoundCode, result.Code);
+    }
+
+    [Fact]
+    public async Task GivenARemovedMethod_WhenItIsRead_ThenItIsDeclinedAsNotFound()
+    {
+        // Given
+        var fake = new FakePaymentGateway();
+        var saved = (await fake.ConfirmCardAsync(Confirmation(CardEntryModes.Save), Token)).Value!.Method!;
+        await fake.RemoveSavedMethodAsync(saved.Token, Token);
+
+        // When
+        var result = await fake.GetSavedMethodAsync(saved.Token, Token);
+
+        // Then
+        Assert.Equal(FakePaymentGateway.NotFoundCode, result.Code);
+    }
+
+    [Fact]
+    public async Task GivenAMethodHeldWithNewDetails_WhenItIsRead_ThenItAnswersTheNewDetailsAndChargesByItsCountry()
+    {
+        // Given
+        var fake = new FakePaymentGateway();
+        var saved = (await fake.ConfirmCardAsync(Confirmation(CardEntryModes.Save), Token)).Value!.Method!;
+        var updated = saved with { Last4 = "1881", ExpiryMonth = 3, ExpiryYear = 2031, IssuerCountry = "BR" };
+
+        // When
+        fake.HoldSavedMethod(updated);
+        var result = await fake.GetSavedMethodAsync(saved.Token, Token);
+        var charge = await fake.ChargeSavedMethodAsync(Charge(currency: "USD", method: saved.Token), Token);
+
+        // Then
+        Assert.Equal(updated, result.Value);
+        Assert.Equal(GatewayErrorCodes.CardCurrencyMismatch, charge.Code);
+    }
+
+    [Fact]
+    public async Task GivenAMethodTheFakeNeverSaved_WhenItIsHeld_ThenItCanBeReadAndRemoved()
+    {
+        // Given
+        var fake = new FakePaymentGateway();
+        var method = new SavedMethod
+        {
+            Token = "pm_held",
+            CustomerToken = "cus_1",
+            Brand = "mastercard",
+            Last4 = "4444",
+            ExpiryMonth = 1,
+            ExpiryYear = 2030,
+            IssuerCountry = "us"
+        };
+
+        // When
+        fake.HoldSavedMethod(method);
+        var read = await fake.GetSavedMethodAsync("pm_held", Token);
+        var removed = await fake.RemoveSavedMethodAsync("pm_held", Token);
+
+        // Then
+        Assert.Equal(method with { IssuerCountry = "US" }, read.Value);
+        Assert.True(removed.Value);
+    }
+
+    [Fact]
+    public void GivenAMethodWithABlankTokenOrCountry_WhenItIsHeld_ThenHoldingItThrows()
+    {
+        // Given
+        var fake = new FakePaymentGateway();
+        var method = new SavedMethod
+        {
+            Token = "pm_1",
+            CustomerToken = "cus_1",
+            Brand = "visa",
+            Last4 = "4242",
+            ExpiryMonth = 1,
+            ExpiryYear = 2030,
+            IssuerCountry = "US"
+        };
+
+        // When / Then
+        Assert.ThrowsAny<ArgumentException>(() => fake.HoldSavedMethod(method with { Token = " " }));
+        Assert.ThrowsAny<ArgumentException>(() => fake.HoldSavedMethod(method with { IssuerCountry = "" }));
+        Assert.ThrowsAny<ArgumentNullException>(() => fake.HoldSavedMethod(null!));
+    }
 }

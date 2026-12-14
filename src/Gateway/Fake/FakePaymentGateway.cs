@@ -57,6 +57,7 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
             [GatewayOperations.Refund] = typeof(GatewayRefund),
             [GatewayOperations.GetPayment] = typeof(GatewayPayment),
             [GatewayOperations.FindPayment] = typeof(GatewayPayment),
+            [GatewayOperations.GetSavedMethod] = typeof(SavedMethod),
             [GatewayOperations.RemoveSavedMethod] = typeof(bool)
         };
 
@@ -69,7 +70,8 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
     private readonly Dictionary<string, GatewayPayment> _payments = new(StringComparer.Ordinal);
     private readonly Dictionary<string, GatewayPayment> _byReference = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Confirmation> _confirmations = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _methods = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SavedMethod> _methods = new(StringComparer.Ordinal);
+    private bool _holdNextRead;
 
     /// <summary>Creates a fake gateway.</summary>
     /// <param name="company">The company it reports; <c>fake</c> unless given.</param>
@@ -153,6 +155,27 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
         lock (_gate)
         {
             _countries[token] = country.ToUpperInvariant();
+        }
+    }
+
+    /// <summary>
+    /// Holds a saved method as the company now holds it, replacing the one held under its token: a test stands in for a
+    /// company-side card update this way before it sends <see cref="GatewayEventTypes.MethodUpdated"/>. The method's
+    /// issuing country then applies to charges of it, as <see cref="SetIssuerCountry"/> does.
+    /// </summary>
+    /// <param name="method">The method, its card details as the company now holds them.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="method"/> is null.</exception>
+    /// <exception cref="ArgumentException">The method's token or issuing country is blank.</exception>
+    public void HoldSavedMethod(SavedMethod method)
+    {
+        ArgumentNullException.ThrowIfNull(method);
+        ArgumentException.ThrowIfNullOrWhiteSpace(method.Token, nameof(method));
+        ArgumentException.ThrowIfNullOrWhiteSpace(method.IssuerCountry, nameof(method));
+        lock (_gate)
+        {
+            var country = method.IssuerCountry.ToUpperInvariant();
+            _countries[method.Token] = country;
+            _methods[method.Token] = method with { IssuerCountry = country };
         }
     }
 
@@ -390,6 +413,17 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
             Unmoved);
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Answers the method as the fake holds it, from a card confirmed in a saving mode or from
+    /// <see cref="HoldSavedMethod"/>, with the issuing country <see cref="SetIssuerCountry"/> last set; Declined with
+    /// <see cref="NotFoundCode"/> for a token it does not hold, or no longer holds once removed.
+    /// </remarks>
+    public Task<GatewayResult<SavedMethod>> GetSavedMethodAsync(string methodToken,
+        CancellationToken cancellationToken) =>
+        Serve(GatewayOperations.GetSavedMethod, methodToken, null, cancellationToken, null,
+            () => new Acted<SavedMethod>(ReadMethod(methodToken), false), Unmoved);
+
+    /// <inheritdoc />
     public Task<GatewayResult<bool>> RemoveSavedMethodAsync(string methodToken, CancellationToken cancellationToken) =>
         Serve(GatewayOperations.RemoveSavedMethod, methodToken, null, cancellationToken, null,
             () => new Acted<bool>(GatewayResult<bool>.Succeeded(methodToken is not null && _methods.Remove(methodToken)),
@@ -416,6 +450,18 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
         }
 
         return Task.FromResult(Verified(notification, now) ? Parse(notification.Body) : NotificationResult.Refused);
+    }
+
+    /// <summary>
+    /// Makes the next <see cref="GetSavedMethodAsync"/> answer a method for whatever token it is given, as a company
+    /// holding that method would, so the kit's own checks can read a method the fake never saved.
+    /// </summary>
+    internal void HoldNextReadMethod()
+    {
+        lock (_gate)
+        {
+            _holdNextRead = true;
+        }
     }
 
     /// <summary>Ends the customer step of every pending card confirmation, as <see cref="CompleteCustomerStep"/> does.</summary>
@@ -529,6 +575,36 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
         return scripted.Outcome == GatewayOutcomes.Succeeded;
     }
 
+    private GatewayResult<SavedMethod> ReadMethod(string? methodToken)
+    {
+        if (methodToken is null or "")
+        {
+            return GatewayResult<SavedMethod>.Declined(NotFoundCode);
+        }
+
+        if (_holdNextRead && !_methods.ContainsKey(methodToken))
+        {
+            _methods[methodToken] = new SavedMethod
+            {
+                Token = methodToken,
+                CustomerToken = NewId("cus"),
+                Brand = "visa",
+                Last4 = "4242",
+                ExpiryMonth = 12,
+                ExpiryYear = 2034,
+                IssuerCountry = DefaultIssuerCountry
+            };
+        }
+
+        _holdNextRead = false;
+        return _methods.TryGetValue(methodToken, out var method)
+            ? GatewayResult<SavedMethod>.Succeeded(method with
+            {
+                IssuerCountry = _countries.GetValueOrDefault(methodToken, method.IssuerCountry)
+            })
+            : GatewayResult<SavedMethod>.Declined(NotFoundCode);
+    }
+
     private CardConfirmation Complete(CardConfirmationRequest request, string confirmationId, string? paymentId)
     {
         SavedMethod? method = null;
@@ -537,7 +613,6 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
             var token = NewId("pm");
             var country = _countries.GetValueOrDefault(request.EntryToken, DefaultIssuerCountry);
             _countries[token] = country;
-            _methods.Add(token);
             method = new SavedMethod
             {
                 Token = token,
@@ -548,6 +623,7 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
                 ExpiryYear = 2034,
                 IssuerCountry = country
             };
+            _methods[token] = method;
         }
 
         GatewayPayment? payment = null;
@@ -576,7 +652,7 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
             confirmation.Payment, confirmation);
         foreach (var method in new[] { confirmation.Method }.OfType<SavedMethod>())
         {
-            _methods.Add(method.Token);
+            _methods[method.Token] = method;
         }
 
         if (confirmation.Payment is { } payment)
