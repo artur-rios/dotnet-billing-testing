@@ -7,6 +7,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+References `ArturRios.Billing` 0.3.0 and `ArturRios.Billing.Gateway` 0.3.0.
+
+### Added
+
+- `StubNotification.DisputeOutcome`, and the notification check `DisputeAndCardSavingEventsNameTheirObjects` now
+  sends the DisputeClosed kind once Won and once Lost and expects `GatewayEvent.DisputeOutcome` to say so
+  (FR-GW-08, core FR-GN-09).
+- `FakePaymentGateway.Notify` takes the dispute's outcome, required for DisputeClosed (FR-FG-08).
+
+### Upgrading from 0.3.x
+
+- A gateway package's stub writes `StubNotification.DisputeOutcome` into the body of its DisputeClosed kind, as its
+  company does, and its gateway reads it into the event.
+- A test that notifies DisputeClosed through the fake passes the outcome.
+
 ## [0.3.0] - 2026-12-14
 
 References `ArturRios.Billing` 0.2.0 and `ArturRios.Billing.Gateway` 0.2.0.

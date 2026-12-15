@@ -27,8 +27,8 @@
     <InternalsVisibleTo Include="ArturRios.Billing.Testing.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="ArturRios.Billing" Version="0.2.0" />
-    <PackageReference Include="ArturRios.Billing.Gateway" Version="0.2.0" />
+    <PackageReference Include="ArturRios.Billing" Version="0.3.0" />
+    <PackageReference Include="ArturRios.Billing.Gateway" Version="0.3.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />

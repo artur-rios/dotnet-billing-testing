@@ -1,3 +1,5 @@
+using ArturRios.Billing.Gateway;
+
 namespace ArturRios.Billing.Testing;
 
 /// <summary>
@@ -18,4 +20,7 @@ public sealed record StubNotification(string Kind, string EventId, string Object
 
     /// <summary>The dispute's own id, for a dispute kind.</summary>
     public string? DisputeId { get; init; }
+
+    /// <summary>How the dispute ended, for the kind mapped to DisputeClosed: the body says it as the company does.</summary>
+    public GatewayDisputeOutcomes? DisputeOutcome { get; init; }
 }
