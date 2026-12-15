@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-15
+
 References `ArturRios.Billing` 0.3.0 and `ArturRios.Billing.Gateway` 0.3.0.
 
 ### Added
@@ -106,7 +108,8 @@ References `ArturRios.Billing` 0.1.0 and `ArturRios.Billing.Gateway` 0.1.0.
     (`CapturedLog`);
   - `FixedClock`, a `TimeProvider` whose `now` the test sets and moves, and which never reads the system clock.
 
-[Unreleased]: https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/compare/0.3.0...develop
+[Unreleased]: https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/compare/0.4.0...develop
+[0.4.0]: https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/compare/0.3.0...0.4.0
 [0.3.0]: https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/compare/0.2.0...0.3.0
 [0.2.0]: https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/compare/0.1.0...0.2.0
 [0.1.0]: https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/src/tag/0.1.0
