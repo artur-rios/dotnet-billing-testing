@@ -227,10 +227,21 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
     /// </param>
     /// <param name="reference">The reference the event carries, if any.</param>
     /// <param name="at">When the event happened and the notification was signed.</param>
+    /// <param name="disputeOutcome">How the dispute ended: required for DisputeClosed, and refused for any other type.</param>
     /// <returns>The notification; a dispute event carries a generated dispute id.</returns>
-    public GatewayNotification Notify(GatewayEventTypes type, string objectId, string? reference, DateTimeOffset at)
+    /// <exception cref="ArgumentException">
+    /// The object id is empty, or the outcome is missing for DisputeClosed or given for another type.
+    /// </exception>
+    public GatewayNotification Notify(GatewayEventTypes type, string objectId, string? reference, DateTimeOffset at,
+        GatewayDisputeOutcomes? disputeOutcome = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(objectId);
+        if ((type == GatewayEventTypes.DisputeClosed) != disputeOutcome.HasValue)
+        {
+            throw new ArgumentException("A DisputeClosed event, and only one, carries the dispute's outcome.",
+                nameof(disputeOutcome));
+        }
+
         var body = new JsonObject
         {
             ["id"] = NewId("evt"),
@@ -241,6 +252,7 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
                 or GatewayEventTypes.DisputeClosed
                 ? NewId("dp")
                 : null,
+            ["dispute_outcome"] = disputeOutcome?.ToString(),
             ["occurred_at"] = at.ToUnixTimeSeconds()
         };
         return SignedBody(body.ToJsonString(), at);
@@ -750,7 +762,8 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
         try
         {
             return NotificationResult.Accepted(new GatewayEvent(id, Enum.Parse<GatewayEventTypes>(typeName), objectId,
-                DateTimeOffset.FromUnixTimeSeconds(seconds), Text(json, "reference"), Text(json, "dispute_id")));
+                DateTimeOffset.FromUnixTimeSeconds(seconds), Text(json, "reference"), Text(json, "dispute_id"),
+                Outcome(Text(json, "dispute_outcome"))));
         }
         catch (ArgumentException)
         {
@@ -760,6 +773,9 @@ public sealed class FakePaymentGateway : ICardGateway, IPixGateway
 
     private static string? Text(JsonObject json, string name) =>
         json[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    private static GatewayDisputeOutcomes? Outcome(string? text) =>
+        text is null ? null : Enum.Parse<GatewayDisputeOutcomes>(text);
 
     private enum ConfirmationStates
     {

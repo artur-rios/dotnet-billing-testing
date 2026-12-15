@@ -182,13 +182,16 @@ public sealed class BrokenGateway(FakePaymentGateway fake, Breaks breaks, ILogge
     private GatewayEvent Bend(GatewayEvent read) => breaks switch
     {
         Breaks.NewEventIds => new GatewayEvent($"evt_{Guid.NewGuid():N}", read.Type, read.ObjectId, read.OccurredAt,
-            read.Reference, read.DisputeId),
+            read.Reference, read.DisputeId, read.DisputeOutcome),
         Breaks.WrongType when read.Type == GatewayEventTypes.RefundSucceeded => new GatewayEvent(read.EventId,
             GatewayEventTypes.PaymentSucceeded, read.ObjectId, read.OccurredAt, read.Reference),
         Breaks.DropsReference => new GatewayEvent(read.EventId, read.Type, read.ObjectId, read.OccurredAt, null,
-            read.DisputeId),
+            read.DisputeId, read.DisputeOutcome),
         Breaks.SwapsDisputeId when read.DisputeId is not null => new GatewayEvent(read.EventId, read.Type,
-            read.ObjectId, read.OccurredAt, read.Reference, "dp_other"),
+            read.ObjectId, read.OccurredAt, read.Reference, "dp_other", read.DisputeOutcome),
+        Breaks.FlipsDisputeOutcome when read.DisputeOutcome is { } outcome => new GatewayEvent(read.EventId,
+            read.Type, read.ObjectId, read.OccurredAt, read.Reference, read.DisputeId,
+            outcome == GatewayDisputeOutcomes.Won ? GatewayDisputeOutcomes.Lost : GatewayDisputeOutcomes.Won),
         Breaks.MisnamesConfirmation when read.Type == GatewayEventTypes.MethodSaved => new GatewayEvent(read.EventId,
             read.Type, "pm_instead_of_the_confirmation", read.OccurredAt, read.Reference),
         _ => read

@@ -209,8 +209,8 @@ public abstract class GatewayNotificationConformance<TFixture> : GatewayConforma
 
     /// <summary>
     /// FR-GW-08: a notification of a declared dispute kind is Accepted naming the disputed payment, with the dispute's
-    /// own id, and one of a declared card-saving kind is Accepted as MethodSaved or MethodSaveFailed naming the card
-    /// confirmation (core BR-46).
+    /// own id and, for DisputeClosed, how it ended, sent both Won and Lost (core FR-GN-09); and one of a declared
+    /// card-saving kind is Accepted as MethodSaved or MethodSaveFailed naming the card confirmation (core BR-46).
     /// </summary>
     [Fact]
     public Task DisputeAndCardSavingEventsNameTheirObjects() => CheckAsync(async check =>
@@ -219,22 +219,32 @@ public abstract class GatewayNotificationConformance<TFixture> : GatewayConforma
         foreach (var kind in check.Capabilities.NotificationKinds.Where(kind =>
                      DisputeTypes.Contains(kind.Type) || CardSavingTypes.Contains(kind.Type)))
         {
-            var sent = kit.Of(kind);
-            var result = await kit.ReadAsync(kit.Signed(sent));
-            var dispute = DisputeTypes.Contains(kind.Type);
-            if (result is not { Outcome: NotificationOutcomes.Accepted, Event: { } read } ||
-                read.Type != kind.Type || read.ObjectId != sent.ObjectId || read.DisputeId != sent.DisputeId)
+            GatewayDisputeOutcomes?[] outcomes = kind.Type == GatewayEventTypes.DisputeClosed
+                ? [GatewayDisputeOutcomes.Won, GatewayDisputeOutcomes.Lost]
+                : [null];
+            foreach (var outcome in outcomes)
             {
-                Fail(GatewayRules.EventObject,
-                    dispute
-                        ? $"a {kind.Kind} notification to be Accepted as {kind.Type} naming the disputed payment {sent.ObjectId}, with the dispute's id {sent.DisputeId}"
-                        : $"a {kind.Kind} notification to be Accepted as {kind.Type} naming the confirmation {sent.ObjectId}",
-                    result.Event is { } named
-                        ? $"it named {named.ObjectId}{(dispute ? $" with {named.DisputeId}" : "")} as {named.Type}"
-                        : $"it was {Describe(result)}");
+                var sent = kit.Of(kind) with { DisputeOutcome = outcome };
+                var result = await kit.ReadAsync(kit.Signed(sent));
+                var dispute = DisputeTypes.Contains(kind.Type);
+                if (result is not { Outcome: NotificationOutcomes.Accepted, Event: { } read } ||
+                    read.Type != kind.Type || read.ObjectId != sent.ObjectId || read.DisputeId != sent.DisputeId ||
+                    read.DisputeOutcome != sent.DisputeOutcome)
+                {
+                    Fail(GatewayRules.EventObject,
+                        dispute
+                            ? $"a {kind.Kind} notification to be Accepted as {kind.Type} naming the disputed payment {sent.ObjectId}, with the dispute's id {sent.DisputeId}{Ended(sent.DisputeOutcome)}"
+                            : $"a {kind.Kind} notification to be Accepted as {kind.Type} naming the confirmation {sent.ObjectId}",
+                        result.Event is { } named
+                            ? $"it named {named.ObjectId}{(dispute ? $" with {named.DisputeId}{Ended(named.DisputeOutcome)}" : "")} as {named.Type}"
+                            : $"it was {Describe(result)}");
+                }
             }
         }
     });
+
+    private static string Ended(GatewayDisputeOutcomes? outcome) =>
+        outcome is { } ended ? $", that ended {ended}" : "";
 
     private static string Describe(NotificationResult result) => result.Event is { } read
         ? $"{result.Outcome} as {read.Type}"
@@ -256,7 +266,8 @@ public abstract class GatewayNotificationConformance<TFixture> : GatewayConforma
             new(kind.Kind, Next("event"), Next(ObjectKind(kind.Type)), Now)
             {
                 Reference = Next("reference"),
-                DisputeId = DisputeTypes.Contains(kind.Type) ? Next("dispute") : null
+                DisputeId = DisputeTypes.Contains(kind.Type) ? Next("dispute") : null,
+                DisputeOutcome = kind.Type == GatewayEventTypes.DisputeClosed ? GatewayDisputeOutcomes.Lost : null
             };
 
         public GatewayNotification Signed(StubNotification notification, DateTimeOffset? at = null) =>
