@@ -27,6 +27,7 @@ public class GatewayNotificationConformanceTests
         { "Core BR-39", "threw JsonException", () => Over<ThrowsOnGarbageFixture>().ReadingNeverThrowsNorCallsTheCompany() },
         { "Core BR-39", "the stub received CheckCredentials", () => Over<CallsStubOnReadFixture>().ReadingNeverThrowsNorCallsTheCompany() },
         { "Core BR-46", "the dispute's id", () => Over<SwapsDisputeIdFixture>().DisputeAndCardSavingEventsNameTheirObjects() },
+        { "Core BR-46", "ended Lost", () => Over<FlipsDisputeOutcomeFixture>().DisputeAndCardSavingEventsNameTheirObjects() },
         { "Core BR-46", "naming the confirmation", () => Over<MisnamesConfirmationFixture>().DisputeAndCardSavingEventsNameTheirObjects() }
     };
 

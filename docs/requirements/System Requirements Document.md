@@ -271,7 +271,7 @@ graph LR
 | FR-GW-05 | The system shall check that notification header names match in any case. |
 | FR-GW-06 | The system shall check that the same notification read twice gives the same event id. |
 | FR-GW-07 | The system shall check that reading a notification never throws and never calls the stub, except for a gateway declared to verify by reading the object back. |
-| FR-GW-08 | The system shall check that a notification of a declared dispute kind is Accepted naming the disputed payment, with the dispute's id in `DisputeId`, and one of a declared card-saving kind is Accepted with MethodSaved or MethodSaveFailed naming the confirmation's id (core BR-46). |
+| FR-GW-08 | The system shall check that a notification of a declared dispute kind is Accepted naming the disputed payment, with the dispute's id in `DisputeId` and, for DisputeClosed, how it ended in `DisputeOutcome`, sent once Won and once Lost (core FR-GN-09), and one of a declared card-saving kind is Accepted with MethodSaved or MethodSaveFailed naming the confirmation's id (core BR-46). |
 
 ### 3.15 Fake Gateway (FG)
 
@@ -284,7 +284,7 @@ graph LR
 | FR-FG-05 | `FakePaymentGateway` shall check every request with `GatewayRequestValidator` before answering, as a gateway package does. |
 | FR-FG-06 | `FakePaymentGateway.SetIssuerCountry(token, country)` shall make the card an entry or method token names issued in that country, so core BR-37 applies to it. |
 | FR-FG-07 | A second call with an idempotency key already used for the same operation shall answer the first call's result and record no new money movement. |
-| FR-FG-08 | `FakePaymentGateway.Notify(type, objectId, reference, at)` shall return a `GatewayNotification` signed with the fake's own secret, which its `ReadNotificationAsync` verifies within 300 seconds of `now`. |
+| FR-FG-08 | `FakePaymentGateway.Notify(type, objectId, reference, at, disputeOutcome)` shall return a `GatewayNotification` signed with the fake's own secret, which its `ReadNotificationAsync` verifies within 300 seconds of `now`; the dispute's outcome is required for DisputeClosed and refused for any other type (`ArgumentException`). |
 | FR-FG-09 | Two `FakePaymentGateway` instances shall share no state, so a billing engine can test fallback between two companies. |
 | FR-FG-10 | The kit's own tests shall run both gateway suites against `FakePaymentGateway`, which passes them. |
 | FR-FG-11 | The system shall provide `FakePaymentGatewayFactory`, an `IPaymentGatewayFactory` for a given company whose `Create` returns the same `FakePaymentGateway` for the same credentials, so a test scripts the gateway the engine creates; its one credential field is `account`. |

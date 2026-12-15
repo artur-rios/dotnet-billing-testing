@@ -40,6 +40,7 @@ public sealed class FakeGatewayStub(FakePaymentGateway fake) : IPaymentGatewaySt
         ["object_id"] = notification.ObjectId,
         ["reference"] = notification.Reference,
         ["dispute_id"] = notification.DisputeId,
+        ["dispute_outcome"] = notification.DisputeOutcome?.ToString(),
         ["occurred_at"] = notification.OccurredAt.ToUnixTimeSeconds()
     }.ToJsonString();
 
@@ -165,6 +166,7 @@ public enum Breaks
     WrongType,
     DropsReference,
     SwapsDisputeId,
+    FlipsDisputeOutcome,
     MisnamesConfirmation,
     ChargeStepWithoutPayment,
     SkipsValidation,
@@ -530,6 +532,11 @@ public sealed class DropsReferenceFixture : FakeGatewayFixture
 public sealed class SwapsDisputeIdFixture : FakeGatewayFixture
 {
     protected override Breaks Breaks => Breaks.SwapsDisputeId;
+}
+
+public sealed class FlipsDisputeOutcomeFixture : FakeGatewayFixture
+{
+    protected override Breaks Breaks => Breaks.FlipsDisputeOutcome;
 }
 
 public sealed class MisnamesConfirmationFixture : FakeGatewayFixture

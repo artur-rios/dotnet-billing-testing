@@ -506,6 +506,47 @@ public class FakePaymentGatewayTests
         Assert.Equal("pay_1", result.Event!.ObjectId);
         Assert.False(string.IsNullOrEmpty(result.Event.DisputeId));
         Assert.Null(result.Event.Reference);
+        Assert.Null(result.Event.DisputeOutcome);
+    }
+
+    [Theory]
+    [InlineData(GatewayDisputeOutcomes.Won)]
+    [InlineData(GatewayDisputeOutcomes.Lost)]
+    public async Task GivenAClosedDisputeNotification_WhenItIsRead_ThenItSaysHowTheDisputeEnded(
+        GatewayDisputeOutcomes outcome)
+    {
+        // Given
+        var fake = new FakePaymentGateway();
+
+        // When
+        var result = await fake.ReadNotificationAsync(
+            fake.Notify(GatewayEventTypes.DisputeClosed, "pay_1", null, Now, outcome), Now, Token);
+
+        // Then
+        Assert.Equal(GatewayEventTypes.DisputeClosed, result.Event!.Type);
+        Assert.False(string.IsNullOrEmpty(result.Event.DisputeId));
+        Assert.Equal(outcome, result.Event.DisputeOutcome);
+    }
+
+    [Fact]
+    public void GivenAClosedDisputeWithoutAnOutcome_WhenNotified_ThenItThrows()
+    {
+        // Given
+        var fake = new FakePaymentGateway();
+
+        // When & Then
+        Assert.Throws<ArgumentException>(() => fake.Notify(GatewayEventTypes.DisputeClosed, "pay_1", null, Now));
+    }
+
+    [Fact]
+    public void GivenAnotherEventWithAnOutcome_WhenNotified_ThenItThrows()
+    {
+        // Given
+        var fake = new FakePaymentGateway();
+
+        // When & Then
+        Assert.Throws<ArgumentException>(() =>
+            fake.Notify(GatewayEventTypes.DisputeOpened, "pay_1", null, Now, GatewayDisputeOutcomes.Lost));
     }
 
     [Theory]

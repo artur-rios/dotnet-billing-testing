@@ -17,7 +17,7 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>billing;payment gateway;conformance;contract tests;testing;xunit;dotnet</PackageTags>
     <RepositoryUrl>https://github.com/artur-rios/dotnet-billing-testing</RepositoryUrl>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\README.md" Pack="true" PackagePath="" />
@@ -27,8 +27,8 @@
     <InternalsVisibleTo Include="ArturRios.Billing.Testing.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="ArturRios.Billing" Version="0.2.0" />
-    <PackageReference Include="ArturRios.Billing.Gateway" Version="0.2.0" />
+    <PackageReference Include="ArturRios.Billing" Version="0.3.0" />
+    <PackageReference Include="ArturRios.Billing.Gateway" Version="0.3.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
