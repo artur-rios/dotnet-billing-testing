@@ -10,8 +10,9 @@ It holds **payment gateways** (`ArturRios.Billing.Gateway`'s `IPaymentGateway`) 
 same way, and ships **`FakePaymentGateway`**, an in-memory gateway a billing engine such as Moneta tests
 against instead of a payment company.
 
-> **Status:** in development. The repository's scaffold is in place (M-01); the kit's use cases are
-> being built, and `ArturRios.Billing.Testing` is not on nuget.org until its first release, `0.1.0`.
+> **Status:** in development, and published: `ArturRios.Billing.Testing` is on nuget.org, at `0.4.0`.
+> The plug-in points (M-01, M-02) and the gateway checks with `FakePaymentGateway` (M-06) are built;
+> the provider checks (M-03 to M-05) are not yet (see [Roadmap](#roadmap)).
 
 ## What it does
 
@@ -88,7 +89,7 @@ the `requirements/` documents for the normative detail.
 Prerequisites: the .NET SDK listed in the [Technology Stack
 Document](docs/requirements/Technology%20Stack%20Document.md).
 
-Once `0.1.0` is published, add the package from nuget.org:
+Add the package from nuget.org:
 
 ```bash
 dotnet add package ArturRios.Billing.Testing
