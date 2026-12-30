@@ -33,7 +33,7 @@ owner's other `ArturRios.*` libraries, and an upgrade changes this document in t
 | Concern | Choice | Notes |
 | --- | --- | --- |
 | Runtime / framework | **.NET 10**, target `net10.0` | Matches `ArturRios.Billing` and every `ArturRios.*` library. |
-| SDK | **.NET SDK `10.0.404`** | The SDK of the CI image the yggdrasil checks run in (`mcr.microsoft.com/dotnet/sdk:10.0.404`, pinned by digest in `yggdrasil.yml`). |
+| SDK | **.NET SDK `10.0.405`** | The SDK of the CI image the yggdrasil checks run in (`mcr.microsoft.com/dotnet/sdk:10.0.405`, pinned by digest in `yggdrasil.yml`). |
 | Language | **C#**, `LangVersion` `latest` | Tracks the newest language version the SDK supports, as in `dotnet-jwt`. |
 | Language features | Nullable reference types on; XML documentation file generated | Project-wide, for the package and its tests; the XML file ships in the package. |
 
@@ -45,8 +45,8 @@ owner's other `ArturRios.*` libraries, and an upgrade changes this document in t
 
 | Package | Version | Used by | Role |
 | --- | --- | --- | --- |
-| **ArturRios.Billing** | `0.1.0` | The kit package | The contract under test: `IBillingProvider`, the neutral records and enums, `ReferenceProof`, `ReferenceProofOptions`, `NullBillingProvider`, `BillingErrorCodes`. Each kit release states the version it references. |
-| **ArturRios.Billing.Gateway** | `0.1.0` | The kit package | The gateway contract under test: `IPaymentGateway`, `ICardGateway`, `IPixGateway`, the gateway records and results, `GatewayRequestValidator` and `GatewayErrorCodes`; also what `FakePaymentGateway` implements. Released with `ArturRios.Billing`, at the same version. |
+| **ArturRios.Billing** | `0.3.0` | The kit package | The contract under test: `IBillingProvider`, the neutral records and enums, `ReferenceProof`, `ReferenceProofOptions`, `NullBillingProvider`, `BillingErrorCodes`. Each kit release states the version it references. |
+| **ArturRios.Billing.Gateway** | `0.3.0` | The kit package | The gateway contract under test: `IPaymentGateway`, `ICardGateway`, `IPixGateway`, the gateway records and results, `GatewayRequestValidator` and `GatewayErrorCodes`; also what `FakePaymentGateway` implements. Released with `ArturRios.Billing`, at the same version. |
 
 ### 3.2 Third-party
 
@@ -82,10 +82,10 @@ list of the tools and versions.
 | Concern | Technology | Version | How it is used |
 | --- | --- | --- | --- |
 | Test framework | `xunit.v3.mtp-off` | `4.0.4` | The test project's framework, as in `dotnet-jwt`. |
-| Test runner / SDK | `Microsoft.NET.Test.Sdk` | `18.12.0` | Lets `dotnet test` discover and run the tests. |
+| Test runner / SDK | `Microsoft.NET.Test.Sdk` | `18.13.0` | Lets `dotnet test` discover and run the tests. |
 | Test runner adapter | `xunit.runner.visualstudio` | `4.0.2` | The xUnit adapter `dotnet test` uses. |
 | Coverage collection | `coverlet.collector` | `10.1.1` | Collects coverage in the CI `coverage` check. |
-| Coverage report | ReportGenerator (`dotnet-reportgenerator-globaltool`) | `5.6.0` | Turns coverage into the HTML report the docs site serves. |
+| Coverage report | ReportGenerator (`dotnet-reportgenerator-globaltool`) | `5.6.5` | Turns coverage into the HTML report the docs site serves. |
 | Test doubles | Hand-written fakes | — | `NullBillingProvider` and a fake provider with its fixture, stub and signer; deliberately broken variants of them. No mocking library. |
 
 ---
@@ -95,18 +95,18 @@ list of the tools and versions.
 | Category | Package / Tool | Version |
 | --- | --- | --- |
 | Platform | .NET (`net10.0`) | `10` |
-| SDK | .NET SDK | `10.0.404` |
+| SDK | .NET SDK | `10.0.405` |
 | Language | C# | `latest` |
-| First-party | ArturRios.Billing | `0.1.0` |
-| First-party | ArturRios.Billing.Gateway | `0.1.0` |
+| First-party | ArturRios.Billing | `0.3.0` |
+| First-party | ArturRios.Billing.Gateway | `0.3.0` |
 | Test library | xunit.v3.extensibility.core, xunit.v3.assert | `4.0.4` |
 | Dependency injection | Microsoft.Extensions.DependencyInjection | `10.0.16` |
 | Logging | Microsoft.Extensions.Logging.Abstractions | `10.0.16` |
 | HTTP | Microsoft.Extensions.Http | `10.0.16` |
 | Testing | xunit.v3.mtp-off | `4.0.4` |
-| Testing | Microsoft.NET.Test.Sdk | `18.12.0` |
+| Testing | Microsoft.NET.Test.Sdk | `18.13.0` |
 | Testing | xunit.runner.visualstudio | `4.0.2` |
 | Coverage | coverlet.collector | `10.1.1` |
-| Coverage | ReportGenerator | `5.6.0` |
-| Docs site | Hugo (image `hugomods/hugo:debian-node-lts`) | `0.165.0` |
+| Coverage | ReportGenerator | `5.6.5` |
+| Docs site | Hugo (the extended release, downloaded by version and checksum in the `Dockerfile`, on the image `node:26.15.1-bookworm`) | `0.173.2` |
 | Docs site | sass-embedded (the repository's own Dart Sass) | `1.108.2` |
