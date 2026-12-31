@@ -15,10 +15,10 @@ of a payment company.
 | --- | --- |
 | `ArturRios.Billing.Testing` | The conformance suites, the extension points a provider or gateway implements to plug in (fixture, stub, signer, capability declaration), the test helpers they are built on, and `FakePaymentGateway`. |
 
-> The kit is being built. Its first release, `0.1.0`, publishes it to nuget.org; until then this page
-> describes what it will hold, and the
+> The kit is on nuget.org, at `0.5.0`, with the plug-in points, the provider checks and the gateway
+> checks. The
 > [specifications](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/src/branch/develop/docs/requirements)
-> are the reference.
+> are the reference for what each check holds a package to.
 
 ## Requirements
 

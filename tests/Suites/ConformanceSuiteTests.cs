@@ -131,6 +131,37 @@ public class ConformanceSuiteTests
     }
 
     [Fact]
+    public async Task GivenACheck_WhenItRuns_ThenTheFixtureIsRegisteredWithTheLibrarysDefaultProofOptions()
+    {
+        // Given
+        var suite = new ProbeConformanceOver<FakeFixture>();
+
+        // When
+        await suite.PricesAreRead();
+
+        // Then: the check knows them, and the fixture told its stub
+        var check = Assert.Single(suite.Contexts);
+        Assert.Same(ReferenceProofOptions.Default, check.ProofOptions);
+        Assert.Same(ReferenceProofOptions.Default, Assert.IsType<FakeFixture>(check.Fixture).FakeStub.ProofOptions);
+    }
+
+    [Fact]
+    public async Task GivenProofOptionsOfASuitesOwn_WhenACheckRunsWithThem_ThenTheFixtureIsRegisteredWithThem()
+    {
+        // Given
+        var options = new ReferenceProofOptions { Label = "app/v0", ReferenceField = "app_ref", ProofField = "app_proof" };
+        var suite = new ProofOptionsProbe();
+
+        // When
+        await suite.Run(options);
+
+        // Then: the check knows them, and the fixture told its stub
+        Assert.NotNull(suite.Context);
+        Assert.Same(options, suite.Context.ProofOptions);
+        Assert.Same(options, Assert.IsType<FakeFixture>(suite.Context.Fixture).FakeStub.ProofOptions);
+    }
+
+    [Fact]
     public async Task GivenAnInvalidCapabilityDeclaration_WhenACheckRuns_ThenTheProviderIsNeverCalled()
     {
         // Given
@@ -322,6 +353,124 @@ public class ConformanceSuiteTests
         Assert.IsType<FailException>(failure);
         Assert.Contains("FR-PL-02", failure.Message);
         Assert.Contains("_API_KEY is required", failure.Message);
+    }
+
+    [Fact]
+    public async Task GivenACheck_WhenItsProviderIsRegistered_ThenTheNamesOfTheSettingsItReadAreKept()
+    {
+        // Given
+        var suite = new ProbeConformanceOver<FakeFixture>();
+
+        // When
+        await suite.PricesAreRead();
+
+        // Then: the fake package's four, in the order it asks for them
+        var check = Assert.Single(suite.Contexts);
+        Assert.Equal(
+        [
+            $"{check.Prefix}_API_KEY", $"{check.Prefix}_WEBHOOK_SECRET", $"{check.Prefix}_PLANS",
+            $"{check.Prefix}_COUPONS"
+        ], check.SettingsRead);
+    }
+
+    [Fact]
+    public async Task GivenACheck_WhenItRegistersTheProviderAgain_ThenAFreshFixtureIsRegisteredFromItsOwnSettingsUnderTheChecksPrefix()
+    {
+        // Given
+        var probe = new RegistrationProbe<FakeFixture>();
+        var offered = new List<IReadOnlyDictionary<string, string>>();
+        var attempts = new List<RegistrationAttempt>();
+
+        // When: the check registers twice more, from everything each fixture gives
+        await probe.Run(async (_, registrar) =>
+        {
+            foreach (var circumstance in new[] { "a second registration", "a third registration" })
+            {
+                attempts.Add(await registrar.RegisterAsync(circumstance, settings =>
+                {
+                    offered.Add(settings);
+                    return settings;
+                }));
+            }
+        });
+
+        // Then: each succeeds, from settings of its own fixture (the fake makes an API key for each), under the same
+        // prefix, and the check's own fixture and its stub are left as they were
+        var check = probe.Context!;
+        Assert.All(attempts, attempt => Assert.Null(attempt.Failure));
+        Assert.Equal(["a second registration", "a third registration"], attempts.Select(attempt => attempt.Circumstance));
+        Assert.All(attempts, attempt => Assert.Equal(check.Settings.Keys.Order(), attempt.Settings.Keys.Order()));
+        Assert.All(attempts, attempt => Assert.Equal(attempt.Settings, attempt.Offered));
+        Assert.Equal(attempts.Select(attempt => attempt.Settings), offered);
+        var keys = attempts.Select(attempt => attempt.Settings[$"{check.Prefix}_API_KEY"])
+            .Append(check.Settings[$"{check.Prefix}_API_KEY"]).ToList();
+        Assert.Equal(3, keys.Distinct().Count());
+        Assert.Empty(check.Stub.Calls);
+        Assert.Equal(4, check.SettingsRead.Count);
+    }
+
+    [Fact]
+    public async Task GivenACheck_WhenARegistrationItMakesFails_ThenTheFailureIsGivenBackAndTheCheckGoesOn()
+    {
+        // Given
+        var probe = new RegistrationProbe<FakeFixture>();
+        RegistrationAttempt? attempt = null;
+
+        // When: the provider is offered nothing
+        await probe.Run(async (_, registrar) =>
+            attempt = await registrar.RegisterAsync("registration from nothing", _ => new Dictionary<string, string>()));
+
+        // Then
+        Assert.NotNull(attempt);
+        Assert.Empty(attempt.Offered);
+        Assert.Equal(4, attempt.Settings.Count);
+        Assert.Equal($"The setting {probe.Context!.Prefix}_API_KEY is required and is not set.",
+            Assert.IsType<InvalidOperationException>(attempt.Failure).Message);
+    }
+
+    [Fact]
+    public async Task GivenAProviderThatChecksItsSettingsWhenBuilt_WhenARegistrationACheckMakesFails_ThenTheFailureIsGivenBackAndItsLinesAreTheChecks()
+    {
+        // Given: a package that reads its settings when its provider is resolved, and logs why it refuses to start
+        var probe = new RegistrationProbe<ChecksItsSettingsWhenBuiltFixture>();
+        RegistrationAttempt? attempt = null;
+
+        // When
+        await probe.Run(async (check, registrar) => attempt = await registrar.RegisterAsync(
+            "registration without its API key",
+            settings => settings.Where(setting => setting.Key != $"{check.Prefix}_API_KEY").ToDictionary()));
+
+        // Then: the line is in the check's own log capture, where the check's audit reads it
+        var check = probe.Context!;
+        Assert.IsType<InvalidOperationException>(attempt?.Failure);
+        Assert.Equal($"Cannot start: The setting {check.Prefix}_API_KEY is required and is not set.",
+            Assert.Single(check.Logs.Lines).Message);
+    }
+
+    [Fact]
+    public async Task GivenAProviderThatLogsItsApiKeyWhenBuilt_WhenACheckRegistersItAgain_ThenTheCheckFailsOnTheLoggingRuleNamingThatRegistration()
+    {
+        // Given: the second fixture's API key is another than the check's own, and is looked for all the same
+        var probe = new RegistrationProbe<FakeFixture>();
+        var leaking = new RegistrationProbe<LogsItsApiKeyWhenItRefusesToStartFixture>();
+
+        // When
+        var conforming = await Record.ExceptionAsync(() => probe.Run((_, registrar) =>
+            registrar.RegisterAsync("registration without a webhook secret", WithoutTheWebhookSecret)));
+        var failure = await Record.ExceptionAsync(() => leaking.Run((_, registrar) =>
+            registrar.RegisterAsync("registration without a webhook secret", WithoutTheWebhookSecret)));
+
+        // Then
+        Assert.Null(conforming);
+        Assert.IsType<FailException>(failure);
+        Assert.Matches("^Kit BR-16 \\(the contract's logging prohibition\\): expected no log line to carry a customer, " +
+                       "subscription or checkout id, a reference, a key, a secret or a body the kit used, but a line " +
+                       "logged at Error by 'ArturRios.Billing.Testing.Tests.Fakes.FakeBillingProvider' during " +
+                       "registration without a webhook secret carries the value of the setting " +
+                       "KIT_[0-9A-F]{8}_API_KEY in its message\\.$", failure.Message);
+
+        static IReadOnlyDictionary<string, string> WithoutTheWebhookSecret(IReadOnlyDictionary<string, string> settings) =>
+            settings.Where(setting => !setting.Key.EndsWith("_WEBHOOK_SECRET", StringComparison.Ordinal)).ToDictionary();
     }
 
     [Fact]

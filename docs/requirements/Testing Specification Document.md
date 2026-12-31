@@ -38,7 +38,7 @@ when the tests run in the delivery flow is defined in the
 | A conformance check in a suite | Unit — run against the conforming fake and against the rule-breaking fake for that rule | `tests/Suites/` |
 | An extension-point type (`ProviderCapabilities`, `StubAnswer`, `ConformanceCatalog`) | Unit | `tests/Extensibility/` |
 | A helper (`ProgrammableHttpHandler`, `LogCapture`, `FixedClock`, `Sentinels`) | Unit | `tests/Helpers/` |
-| `BillingOffConformance` | Unit — run as-is against `NullBillingProvider` | `tests/Suites/` |
+| `BillingOffConformance` | Unit — run as-is against `NullBillingProvider`, and against a billing-off double that breaks its rule | `tests/Suites/` |
 | A gateway check in `PaymentGatewayConformance` or `GatewayNotificationConformance` | Unit — run against `FakePaymentGateway` through a fake gateway fixture, and against the rule-breaking gateway fake for that rule | `tests/Gateway/Suites/` |
 | A gateway extension-point type (`GatewayCapabilities`, `GatewayStubAnswer`) | Unit | `tests/Gateway/Extensibility/` |
 | `FakePaymentGateway` | Unit — its scripting (unknown outcomes that acted, pending confirmations included), recording, idempotency, issuer country, look-up by reference and signed notifications | `tests/Gateway/Fake/` |
@@ -122,6 +122,7 @@ Hand-written fakes only, in `tests/Fakes/`; no mocking library is introduced.
 | A conforming provider | `FakeBillingProvider`, with `FakeFixture`, `FakeStub` and `FakeSigner` |
 | A provider breaking one rule | A rule-breaking fixture deriving from `FakeFixture` and changing exactly one behavior |
 | Billing off | The real `NullBillingProvider` from `ArturRios.Billing` |
+| A billing off breaking the rule | `FakeBillingOffProvider`, which a fixture deriving from `FakeFixture` registers in place of the library's |
 | Time | The kit's own `FixedClock` |
 | HTTP | The kit's own `ProgrammableHttpHandler` |
 

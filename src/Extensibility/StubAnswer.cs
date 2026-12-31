@@ -33,6 +33,10 @@ public sealed record StubAnswer
     public static StubAnswer Ok() => new(StubAnswerKinds.Ok);
 
     /// <summary>Answer a 4xx-class error with a provider error code.</summary>
+    /// <remarks>
+    /// The stub answers the status and body its provider uses to refuse a request, so that the package reads the code:
+    /// never a 4xx the package treats as a passing failure, such as a 429 it answers Unavailable.
+    /// </remarks>
     /// <param name="errorCode">The provider's error code.</param>
     /// <returns>The answer.</returns>
     /// <exception cref="ArgumentException"><paramref name="errorCode"/> is null, empty or white space.</exception>
@@ -59,6 +63,11 @@ public sealed record StubAnswer
     public static StubAnswer NotWhatWasAsked() => new(StubAnswerKinds.NotWhatWasAsked);
 
     /// <summary>Answer success, reporting a provider status and, optionally, an expiry or a scheduled cancellation.</summary>
+    /// <remarks>
+    /// The status is the one of the checkout, or of the subscription, the operation's next call names, which the stub
+    /// reports exactly as given, documented by its provider or not: the kit also reports a status of its own making,
+    /// to see it answered Unavailable.
+    /// </remarks>
     /// <param name="rawStatus">The provider status to report, as the provider writes it.</param>
     /// <param name="expiresAt">The expiry to report for a checkout.</param>
     /// <param name="cancelsAt">The scheduled cancellation to report for a subscription.</param>

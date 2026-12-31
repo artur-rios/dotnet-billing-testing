@@ -103,7 +103,7 @@ graph LR
 | ID | Requirement |
 | --- | --- |
 | FR-RS-01 | The system shall check that every provider operation answers `Ok` with its value when the stub answers Ok. |
-| FR-RS-02 | The system shall check that every provider operation answers `Rejected`, carrying the stub's error code, when the stub answers a client error with that code. |
+| FR-RS-02 | The system shall check that every provider operation but `GetSubscriptionStateAsync` answers `Rejected`, carrying the stub's error code, when the stub answers a client error with that code, and that `GetSubscriptionStateAsync` answers `Unavailable`: a subscription that cannot be read is never reported as refused or canceled (core BR-13). |
 | FR-RS-03 | The system shall check that every provider operation answers `Unavailable` when the stub answers a server error. |
 | FR-RS-04 | The system shall check that every provider operation answers `Unavailable` when the stub times out. |
 | FR-RS-05 | The system shall check that every provider operation answers `Unavailable` when the stub fails at the network. |
@@ -342,8 +342,8 @@ erDiagram
 | Field | Type | Constraints | Description |
 | --- | --- | --- | --- |
 | Operation | `IBillingProvider` operation | required | Which operation the call served. |
-| Reference | string | optional | The reference the provider sent, when the call carried one. |
-| Proof | string | optional | The reference proof the provider sent, when the call carried one. |
+| Reference | string | optional | The reference the provider sent, when the call carried one: on a `CreateCheckout` call, as the request carries it under the reference field of the `ReferenceProofOptions` the fixture was registered with. |
+| Proof | string | optional | The reference proof the provider sent, when the call carried one: on a `CreateCheckout` call, as the request carries it under the proof field of those options, unverified. |
 
 ### 4.5 Conformance Catalog Fields
 
@@ -363,9 +363,9 @@ The names below are the kit's public .NET API; the namespace is `ArturRios.Billi
 
 | Member | Description | Requirement |
 | --- | --- | --- |
-| `BillingResultConformance<TFixture>` | Checks of §3.2 for every operation. | FR-PL-01, FR-RS-01 – FR-RS-07 |
-| `CheckoutConformance<TFixture>` | Checks of §3.3. | FR-PL-01, FR-CK-01 – FR-CK-13 |
-| `SubscriptionConformance<TFixture>` | Checks of §3.4. | FR-PL-01, FR-SU-01 – FR-SU-09 |
+| `BillingResultConformance<TFixture>` | Checks of §3.2 for every operation. | FR-PL-01, FR-RS-01 – FR-RS-09 |
+| `CheckoutConformance<TFixture>` | Checks of §3.3. | FR-PL-01, FR-CK-01 – FR-CK-15 |
+| `SubscriptionConformance<TFixture>` | Checks of §3.4. | FR-PL-01, FR-SU-01 – FR-SU-10 |
 | `PortalAndPriceConformance<TFixture>` | Checks of §3.5. | FR-PL-01, FR-PP-01 – FR-PP-03 |
 | `PaymentGatewayConformance<TFixture>` | Checks of §3.13 for a gateway package. | FR-GP-01, FR-GK-01 – FR-GK-21 |
 | `GatewayNotificationConformance<TFixture>` | Checks of §3.14 for a gateway package. | FR-GP-01, FR-GW-01 – FR-GW-07 |
@@ -379,11 +379,11 @@ The names below are the kit's public .NET API; the namespace is `ArturRios.Billi
 
 | Member | Description | Requirement |
 | --- | --- | --- |
-| `IBillingProviderFixture` | `Register(services, read, prefix, proofOptions)`; `Settings(prefix, catalog)`; `WebhookSecret`; `Stub`; `Signer`; `Capabilities`. Has a parameterless constructor. | FR-PL-02, FR-PL-08 |
-| `IBillingProviderStub` | `Answer(operation, StubAnswer)`; `Calls`; builders for neutral subscription, purchase and malformed event bodies. | FR-PL-03 |
+| `IBillingProviderFixture` | `Register(services, read, prefix, proofOptions)`, whose proof options the fixture also tells its stub, which reads a checkout's reference and proof, and writes an event's, under their field names (FR-RF-06); `Settings(prefix, catalog)`; `RequiredSettings(prefix)`, the full names of the settings among them that the provider cannot be registered without, at least one, which the kit cannot tell from the optional ones (FR-ST-02); `WebhookSecret`; `Stub`; `Signer`; `SignerWithAnotherSecret`, which signs as `Signer` does with a secret of the provider's form that is not `WebhookSecret` (FR-WH-02); `Capabilities`. Has a parameterless constructor. | FR-PL-02, FR-PL-08 |
+| `IBillingProviderStub` | `Answer(operation, StubAnswer)`; `Calls`; builders for neutral subscription, purchase and malformed event bodies: `SubscriptionEventBody(StubSubscriptionEvent)`, `PurchaseEventBody(StubPurchaseEvent)` and `MalformedEventBody()`. | FR-PL-03 |
 | `IWebhookSigner` | `Sign(body, at)` returning the signature headers; `SignatureHeaderName`. | FR-PL-04 |
 | `ProviderCapabilities` | The capability declaration record, with `Validate()`. | FR-PL-05, FR-PL-06 |
-| `StubAnswer`, `StubCall`, `ProviderOperations` | The neutral programming vocabulary. | FR-PL-03 |
+| `StubAnswer`, `StubCall`, `ProviderOperations`, `StubSubscriptionEvent`, `StubPurchaseEvent` | The neutral programming vocabulary. Each event description has the `Reference` and the `Proof` the event carries back from its checkout, either of them or none. | FR-PL-03 |
 | `ConformanceCatalog` | The catalog codes. | FR-PL-08 |
 | `IPaymentGatewayFixture` | `Register(services, read, prefix)`; `Settings(prefix)`; `Credentials`; `NotificationSecret`; `Stub`; `Signer`; `Capabilities`. Has a parameterless constructor. | FR-GP-02 |
 | `IPaymentGatewayStub` | `Answer(GatewayOperations, GatewayStubAnswer)`; `SetIssuerCountry(token, country)`; `Calls`; builders for a notification body of a given kind. | FR-GP-03, FR-GP-04 |
@@ -399,7 +399,7 @@ The names below are the kit's public .NET API; the namespace is `ArturRios.Billi
 | `ProgrammableHttpHandler` | Queued answers by method and path; timeout and network failure; request recording. | FR-HL-01 – FR-HL-03 |
 | `LogCapture` | Capturing `ILoggerProvider`. | FR-HL-04 |
 | `FixedClock` | A settable, movable `now`. | FR-HL-05 |
-| `Sentinels` | Generates the per-check sentinel values. | FR-LG-02 |
+| `Sentinels`, `Sentinel`, `SentinelKinds` | Generates the per-check sentinel values, each of a kind: a customer, subscription or checkout id, a reference, a key or a secret. `CheckContext.Sentinels` holds a check's. | FR-LG-02 |
 
 ---
 
