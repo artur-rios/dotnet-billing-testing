@@ -11,6 +11,12 @@ internal static class ProviderRules
 
     public const string Reference = "Core BR-04 and BR-29 (reference)";
 
+    public const string CheckoutProof = "Core BR-05 (reference proof on a checkout)";
+
+    public const string ProvenReference = "Core BR-06 (reference reported only when proven)";
+
+    public const string ProofOptions = "Core BR-07 (reference proof options)";
+
     public const string WebhookSignature = "Core BR-08 (webhook signature)";
 
     public const string WebhookHeaderNames = "Core BR-09 (webhook header names)";

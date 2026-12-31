@@ -106,8 +106,23 @@ internal sealed class ProviderDriver
         _check.Catalog.PlanCode, _check.Catalog.PlanCycles[0], Next("reference"), style ?? Style);
 
     /// <summary>
+    /// The one-off checkout the kit opens: a purchase of one unit of the catalog product, with a reference made for
+    /// it, in <paramref name="style"/> or, when none is given, in <see cref="Style"/>.
+    /// </summary>
+    public CheckoutRequest Purchase(CheckoutStyles? style = null) => CheckoutRequest.ForPurchase(
+        _check.Catalog.ProductCode, Next("reference"), style ?? Style);
+
+    /// <summary>
+    /// The proof of a reference as the provider under test must make and take it: the library's own, under the
+    /// fixture's webhook secret and the label of the options the fixture was registered with.
+    /// </summary>
+    public string Proof(string reference) =>
+        ReferenceProof.Sign(reference, _check.Fixture.WebhookSecret, _check.ProofOptions);
+
+    /// <summary>
     /// Opens a checkout with a key made for the call. It fails the check under core BR-01 when the call throws, and
-    /// naming the catalog code when the provider refuses the catalog plan as one its settings do not map.
+    /// naming the catalog code when the provider refuses the catalog plan or the catalog product as one its settings
+    /// do not map.
     /// </summary>
     /// <param name="request">The checkout to open.</param>
     /// <param name="circumstance">When the call is made, as a failure words it: "when the stub answers Ok".</param>
@@ -322,9 +337,13 @@ internal sealed class ProviderDriver
                 $"it threw {exception.GetType().Name}: {exception.Message}");
         }
 
-        // Only the catalog's own plan must be mapped: a check may ask for a code of its own, to see it refused.
-        if (request.Kind == CheckoutKinds.Subscription && request.Code == _check.Catalog.PlanCode &&
-            result is { Outcome: BillingOutcomes.Rejected, ErrorCode: BillingErrorCodes.UnknownPlan })
+        // Only the catalog's own plan and product must be mapped: a check may ask for a code of its own, to see it
+        // refused.
+        var mapped = request.Kind == CheckoutKinds.Subscription
+            ? (Code: _check.Catalog.PlanCode, Refusal: BillingErrorCodes.UnknownPlan)
+            : (Code: _check.Catalog.ProductCode, Refusal: BillingErrorCodes.UnknownProduct);
+        if (request.Code == mapped.Code && result.Outcome == BillingOutcomes.Rejected &&
+            result.ErrorCode == mapped.Refusal)
         {
             CheckLifecycle.RequireCatalogMapped(result, request.Code);
         }

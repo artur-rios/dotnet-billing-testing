@@ -331,5 +331,88 @@ public enum ProviderBreaks
     ThrowsOnAMissingSignatureHeader,
 
     /// <summary>Throws when its signature header holds something that is not a signature (core BR-01).</summary>
-    ThrowsOnAnUnreadableSignature
+    ThrowsOnAnUnreadableSignature,
+
+    /// <summary>Opens a checkout that carries neither its reference nor a proof (core BR-05).</summary>
+    SendsNoReference,
+
+    /// <summary>Opens a checkout that carries its reference with no proof beside it (core BR-05).</summary>
+    SendsTheReferenceWithoutAProof,
+
+    /// <summary>Opens a checkout that carries another reference than the request's, with that one's proof (core BR-05).</summary>
+    SendsAnotherReference,
+
+    /// <summary>
+    /// Opens a checkout whose proof is made under another secret than the one it reads its webhooks with (core BR-05).
+    /// </summary>
+    ProvesReferencesUnderAnotherSecret,
+
+    /// <summary>Proves the reference of a subscription checkout, and not of a one-off purchase checkout (core BR-05).</summary>
+    ProvesNoPurchaseCheckout,
+
+    /// <summary>
+    /// Proves the reference of a hosted checkout, and not of an embedded one: a break only for a provider declared to
+    /// embed (core BR-05).
+    /// </summary>
+    ProvesNoEmbeddedCheckout,
+
+    /// <summary>Reports no reference, whatever proof an event carries (core BR-06).</summary>
+    ReportsNoReference,
+
+    /// <summary>Reports the reference of a subscription whose proof verifies, and of no one-off purchase (core BR-06).</summary>
+    ReportsNoPurchaseReference,
+
+    /// <summary>Reports a reference whose proof verifies in upper case, not as the event carries it (core BR-06).</summary>
+    NormalizesReferences,
+
+    /// <summary>
+    /// Reports a word of its own, not null, as the reference of an event whose proof is missing or does not verify
+    /// (core BR-06).
+    /// </summary>
+    ReportsAPlaceholderForAnUnprovenReference,
+
+    /// <summary>Reports a reference that comes with no proof at all, and checks a proof when there is one (core BR-06).</summary>
+    ReportsUnprovenReferences,
+
+    /// <summary>Takes an empty proof as none asked, and reports the reference (core BR-06).</summary>
+    TakesAnEmptyProof,
+
+    /// <summary>Compares a proof up to its own length, so the start of the valid proof is taken (core BR-06).</summary>
+    TakesAProofCutShort,
+
+    /// <summary>Compares the start of a proof, so the valid proof with something after it is taken (core BR-06).</summary>
+    IgnoresWhatFollowsAProof,
+
+    /// <summary>Takes any proof as long as the valid one, whatever it holds (core BR-06).</summary>
+    TakesAnyProofOfTheRightLength,
+
+    /// <summary>
+    /// Takes any proof written as one is, 64 lowercase hexadecimal characters, without computing the valid one (core
+    /// BR-06).
+    /// </summary>
+    TakesAnyWellFormedProof,
+
+    /// <summary>Compares a proof with the valid one whatever the case of its letters (core BR-06).</summary>
+    ComparesProofsIgnoringCase,
+
+    /// <summary>Decodes a proof as hexadecimal before comparing it, and throws on one that is not (core BR-01).</summary>
+    ThrowsOnAProofItCannotDecode,
+
+    /// <summary>
+    /// Makes a checkout's proof with the library's default label and field names, whatever options it was registered
+    /// with, and verifies an event's as it was told (core BR-07).
+    /// </summary>
+    SignsWithTheDefaultProofOptions,
+
+    /// <summary>
+    /// Verifies an event's proof with the library's default label and field names, whatever options it was registered
+    /// with, and makes a checkout's as it was told (core BR-07).
+    /// </summary>
+    VerifiesWithTheDefaultProofOptions,
+
+    /// <summary>
+    /// Takes a proof made under the library's default label as well as one made under the label it was registered
+    /// with (core BR-07).
+    /// </summary>
+    TakesProofsUnderTheDefaultLabelToo
 }

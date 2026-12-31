@@ -43,7 +43,14 @@ public interface IBillingProviderFixture
     /// <param name="services">The service collection to register into.</param>
     /// <param name="read">Reads a setting by its full name; null when it is not set.</param>
     /// <param name="prefix">The kit prefix to read the settings under.</param>
-    /// <param name="proofOptions">The reference proof options the provider must use.</param>
+    /// <param name="proofOptions">
+    /// The reference proof options the provider must use: <see cref="ReferenceProofOptions.Default"/>, or, in the
+    /// reference proof suite, options with a label and field names of the kit's own. The fixture's
+    /// <see cref="Stub"/> goes by their field names too, so the fixture tells it: it reads a checkout's reference
+    /// and proof under them (<see cref="StubCall.Reference"/>, <see cref="StubCall.Proof"/>), and writes an event's
+    /// under them (<see cref="StubSubscriptionEvent.Reference"/>, <see cref="StubPurchaseEvent.Reference"/> and
+    /// their proofs).
+    /// </param>
     void Register(IServiceCollection services, Func<string, string?> read, string prefix,
         ReferenceProofOptions proofOptions);
 

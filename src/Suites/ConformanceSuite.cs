@@ -3,7 +3,8 @@ using Xunit;
 namespace ArturRios.Billing.Testing;
 
 /// <summary>
-/// The base of every generic conformance suite. Each check runs through <see cref="CheckAsync"/>, which validates the
+/// The base of every generic conformance suite. Each check runs through
+/// <see cref="CheckAsync(Func{CheckContext, Task})"/>, which validates the
 /// fixture's capability declaration, builds the provider under test afresh through the fixture, and fails the check
 /// when the provider sends a request around the stub.
 /// </summary>
@@ -21,7 +22,7 @@ public abstract class ConformanceSuite<TFixture> where TFixture : IBillingProvid
 
     /// <summary>
     /// Runs one check against a provider under test built for it alone: a fresh fixture, fixed clock and log capture,
-    /// and the fixture's settings under a fresh kit prefix.
+    /// and the fixture's settings under a fresh kit prefix, registered with <see cref="ReferenceProofOptions.Default"/>.
     /// </summary>
     /// <param name="check">The check's body, which asserts the rule it names.</param>
     /// <returns>A task that completes when the check passes, and fails with the check's failure otherwise.</returns>
@@ -30,7 +31,11 @@ public abstract class ConformanceSuite<TFixture> where TFixture : IBillingProvid
     /// registers no provider or its registration throws; and, whatever the body concluded, when the provider sent a
     /// request through an <see cref="IHttpClientFactory"/> client that does not reach the stub.
     /// </remarks>
-    protected async Task CheckAsync(Func<CheckContext, Task> check)
+    protected Task CheckAsync(Func<CheckContext, Task> check) => CheckAsync(check, ReferenceProofOptions.Default);
+
+    // The same check, with the provider under test registered with other reference proof options than the library's
+    // defaults: the reference proof suite's, to see a provider sign and verify as it is told (core BR-07).
+    private protected async Task CheckAsync(Func<CheckContext, Task> check, ReferenceProofOptions proofOptions)
     {
         ArgumentNullException.ThrowIfNull(check);
         var fixture = new TFixture();
@@ -39,10 +44,10 @@ public abstract class ConformanceSuite<TFixture> where TFixture : IBillingProvid
         var lifecycle = new CheckLifecycle();
         var settings = CheckLifecycle.Copy(fixture.Settings(lifecycle.Prefix, ConformanceCatalog.Default));
         await using var services = lifecycle.Build(collection => fixture.Register(collection,
-            name => settings.GetValueOrDefault(name), lifecycle.Prefix, ReferenceProofOptions.Default),
+            name => settings.GetValueOrDefault(name), lifecycle.Prefix, proofOptions),
             KitRules.Registration);
         var context = new CheckContext(fixture, CheckLifecycle.Resolve<IBillingProvider>(services, KitRules.Registration),
-            lifecycle.Clock, lifecycle.Logs, lifecycle.Prefix, settings, services);
+            lifecycle.Clock, lifecycle.Logs, lifecycle.Prefix, settings, services, proofOptions);
 
         await lifecycle.RunAsync(() => check(context));
     }

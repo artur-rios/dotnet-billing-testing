@@ -131,6 +131,37 @@ public class ConformanceSuiteTests
     }
 
     [Fact]
+    public async Task GivenACheck_WhenItRuns_ThenTheFixtureIsRegisteredWithTheLibrarysDefaultProofOptions()
+    {
+        // Given
+        var suite = new ProbeConformanceOver<FakeFixture>();
+
+        // When
+        await suite.PricesAreRead();
+
+        // Then: the check knows them, and the fixture told its stub
+        var check = Assert.Single(suite.Contexts);
+        Assert.Same(ReferenceProofOptions.Default, check.ProofOptions);
+        Assert.Same(ReferenceProofOptions.Default, Assert.IsType<FakeFixture>(check.Fixture).FakeStub.ProofOptions);
+    }
+
+    [Fact]
+    public async Task GivenProofOptionsOfASuitesOwn_WhenACheckRunsWithThem_ThenTheFixtureIsRegisteredWithThem()
+    {
+        // Given
+        var options = new ReferenceProofOptions { Label = "app/v0", ReferenceField = "app_ref", ProofField = "app_proof" };
+        var suite = new ProofOptionsProbe();
+
+        // When
+        await suite.Run(options);
+
+        // Then: the check knows them, and the fixture told its stub
+        Assert.NotNull(suite.Context);
+        Assert.Same(options, suite.Context.ProofOptions);
+        Assert.Same(options, Assert.IsType<FakeFixture>(suite.Context.Fixture).FakeStub.ProofOptions);
+    }
+
+    [Fact]
     public async Task GivenAnInvalidCapabilityDeclaration_WhenACheckRuns_ThenTheProviderIsNeverCalled()
     {
         // Given

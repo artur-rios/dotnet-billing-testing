@@ -54,6 +54,18 @@ internal sealed class NullBodyProbe : ConformanceSuite<FakeFixture>
     public Task Run() => CheckAsync(null!);
 }
 
+/// <summary>Runs a check whose provider is registered with reference proof options of the test's own.</summary>
+internal sealed class ProofOptionsProbe : ConformanceSuite<FakeFixture>
+{
+    public CheckContext? Context { get; private set; }
+
+    public Task Run(ReferenceProofOptions proofOptions) => CheckAsync(check =>
+    {
+        Context = check;
+        return Task.CompletedTask;
+    }, proofOptions);
+}
+
 /// <summary>A provider test project's derivation over the conforming fixture: xUnit runs its inherited checks.</summary>
 public sealed class ProbeOverFakeFixture : ProbeConformance<FakeFixture>;
 

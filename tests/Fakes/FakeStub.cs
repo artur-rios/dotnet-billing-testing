@@ -5,7 +5,8 @@ namespace ArturRios.Billing.Testing.Tests.Fakes;
 /// <summary>
 /// The fake provider's stub: answers queued per operation, Ok when none is queued, the bodies of the fake provider's
 /// events, which are JSON, one that is cut short, and the prices the fake provider's API lists, in the currencies its
-/// fixture says it sells in.
+/// fixture says it sells in. A checkout's reference and proof are read from the metadata of the request, and an
+/// event's written into its metadata, under the field names of the reference proof options its fixture tells it.
 /// </summary>
 /// <param name="currencies">The currencies the stub's prices are sold in, read each time they are listed.</param>
 public sealed class FakeStub(Func<IReadOnlyList<string>> currencies) : IBillingProviderStub
@@ -25,6 +26,12 @@ public sealed class FakeStub(Func<IReadOnlyList<string>> currencies) : IBillingP
     private readonly Lock _gate = new();
     private readonly Dictionary<ProviderOperations, Queue<StubAnswer>> _answers = [];
     private readonly List<StubCall> _calls = [];
+
+    /// <summary>
+    /// The reference proof options the stub goes by, which its fixture tells it when the kit registers the provider:
+    /// the library's defaults until then.
+    /// </summary>
+    public ReferenceProofOptions ProofOptions { get; set; } = ReferenceProofOptions.Default;
 
     public IReadOnlyList<StubCall> Calls
     {
@@ -82,7 +89,8 @@ public sealed class FakeStub(Func<IReadOnlyList<string>> currencies) : IBillingP
                     (null, _) => UnmappedPriceId,
                     (_, BillingCycles.Yearly) => YearlyPriceId,
                     _ => MonthlyPriceId
-                }, 1, subscriptionEvent.CancelsAt?.ToUnixTimeSeconds())));
+                }, 1, subscriptionEvent.CancelsAt?.ToUnixTimeSeconds(),
+                Metadata(subscriptionEvent.Reference, subscriptionEvent.Proof))));
     }
 
     public string PurchaseEventBody(StubPurchaseEvent purchaseEvent)
@@ -90,11 +98,46 @@ public sealed class FakeStub(Func<IReadOnlyList<string>> currencies) : IBillingP
         ArgumentNullException.ThrowIfNull(purchaseEvent);
         return JsonSerializer.Serialize(new FakeEvent(purchaseEvent.EventId, "purchase.completed",
             purchaseEvent.OccurredAt.ToUnixTimeSeconds(), null,
-            new FakePurchase(purchaseEvent.PurchaseId, ProductPriceId, 1, 4990, currencies().FirstOrDefault() ?? "BRL")));
+            new FakePurchase(purchaseEvent.PurchaseId, ProductPriceId, 1, 4990, currencies().FirstOrDefault() ?? "BRL",
+                Metadata(purchaseEvent.Reference, purchaseEvent.Proof))));
     }
 
     /// <summary>The fake provider's events are JSON objects: this one stops before its type.</summary>
     public string MalformedEventBody() => "{\"Id\":\"evt_malformed\",\"Type\":";
+
+    /// <summary>
+    /// The call the stub records for a request to open a checkout: the email it was sent, and the reference and the
+    /// proof it finds in the request's metadata under the field names it goes by, each null when the metadata has no
+    /// such field.
+    /// </summary>
+    public StubCall Checkout(string? customerEmail, IReadOnlyDictionary<string, string> metadata)
+    {
+        ArgumentNullException.ThrowIfNull(metadata);
+        return new StubCall(ProviderOperations.CreateCheckout)
+        {
+            CustomerEmail = customerEmail,
+            Reference = metadata.GetValueOrDefault(ProofOptions.ReferenceField),
+            Proof = metadata.GetValueOrDefault(ProofOptions.ProofField)
+        };
+    }
+
+    // The metadata an event carries back from its checkout: the reference and the proof, each under its field name
+    // and only when the kit gives it; none at all when it gives neither.
+    private Dictionary<string, string>? Metadata(string? reference, string? proof)
+    {
+        var metadata = new Dictionary<string, string>();
+        if (reference is not null)
+        {
+            metadata[ProofOptions.ReferenceField] = reference;
+        }
+
+        if (proof is not null)
+        {
+            metadata[ProofOptions.ProofField] = proof;
+        }
+
+        return metadata.Count == 0 ? null : metadata;
+    }
 
     public StubAnswer Serve(StubCall call)
     {
@@ -123,7 +166,9 @@ public sealed record FakeEvent(string? Id, string? Type, long Created, FakeSubsc
 /// <param name="Quantity">The number of units bought.</param>
 /// <param name="Amount">What was paid, in the currency's minor units.</param>
 /// <param name="Currency">The currency's ISO 4217 code.</param>
-public sealed record FakePurchase(string Id, string Price, int Quantity, long Amount, string Currency);
+/// <param name="Metadata">What its checkout carried, the reference and its proof among it; null when it carried nothing.</param>
+public sealed record FakePurchase(string Id, string Price, int Quantity, long Amount, string Currency,
+    Dictionary<string, string>? Metadata = null);
 
 /// <summary>A subscription as the fake provider's events carry it.</summary>
 /// <param name="Id">The subscription's id.</param>
@@ -131,7 +176,9 @@ public sealed record FakePurchase(string Id, string Price, int Quantity, long Am
 /// <param name="Price">The id of the price it is to.</param>
 /// <param name="Quantity">Its number of seats.</param>
 /// <param name="CancelAt">When it is set to cancel, in Unix seconds; null when it is not.</param>
-public sealed record FakeSubscription(string Id, string Status, string Price, int Quantity, long? CancelAt);
+/// <param name="Metadata">What its checkout carried, the reference and its proof among it; null when it carried nothing.</param>
+public sealed record FakeSubscription(string Id, string Status, string Price, int Quantity, long? CancelAt,
+    Dictionary<string, string>? Metadata = null);
 
 /// <summary>A price as the fake provider's API lists it.</summary>
 /// <param name="Id">The price's id, which a plan map holds or not.</param>

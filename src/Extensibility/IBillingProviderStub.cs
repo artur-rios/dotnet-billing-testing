@@ -27,6 +27,13 @@ public interface IBillingProviderStub
     /// carries an id.
     /// </para>
     /// <para>
+    /// An <see cref="StubAnswerKinds.Ok"/> answer queued for <see cref="ProviderOperations.CreateCheckout"/> opens the
+    /// checkout the request asks for, a subscription to the catalog plan or a one-off purchase of the catalog product,
+    /// in the style it asks for. The stub records on that call the reference and the proof the request carries, in
+    /// <see cref="StubCall.Reference"/> and <see cref="StubCall.Proof"/>, read under the field names of the
+    /// <see cref="ReferenceProofOptions"/> its fixture was registered with, and verifies neither.
+    /// </para>
+    /// <para>
     /// A <see cref="StubAnswerKinds.Status"/> answer queued for <see cref="ProviderOperations.GetCheckoutState"/> or
     /// <see cref="ProviderOperations.CancelCheckout"/> says what the checkout that call names is: it has the answer's
     /// status and, when the answer carries one, its expiry. Queued for a cancel, it answers every request the package
@@ -57,7 +64,10 @@ public interface IBillingProviderStub
     /// The kit signs the body with the fixture's <see cref="IWebhookSigner"/> and hands it to the provider under
     /// test's <see cref="IBillingProvider.ReadWebhook"/>: building it is not a call, and records none.
     /// </remarks>
-    /// <param name="subscriptionEvent">The event, in neutral terms.</param>
+    /// <param name="subscriptionEvent">
+    /// The event, in neutral terms, with the reference and the proof it carries back from its checkout, when the kit
+    /// sets them.
+    /// </param>
     /// <returns>The raw body, as the provider sends it.</returns>
     string SubscriptionEventBody(StubSubscriptionEvent subscriptionEvent);
 
@@ -67,7 +77,10 @@ public interface IBillingProviderStub
     /// test's <see cref="IBillingProvider.ReadWebhook"/>, which must read it as an event: building it is not a call,
     /// and records none.
     /// </remarks>
-    /// <param name="purchaseEvent">The event, in neutral terms.</param>
+    /// <param name="purchaseEvent">
+    /// The event, in neutral terms, with the reference and the proof it carries back from its checkout, when the kit
+    /// sets them.
+    /// </param>
     /// <returns>The raw body, as the provider sends it.</returns>
     string PurchaseEventBody(StubPurchaseEvent purchaseEvent);
 

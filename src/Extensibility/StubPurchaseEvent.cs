@@ -18,4 +18,21 @@ namespace ArturRios.Billing.Testing;
 /// </param>
 /// <param name="OccurredAt">When the event happened: the kit's time, never the system clock's.</param>
 public sealed record StubPurchaseEvent(string EventId, string PurchaseId, string ProductCode,
-    DateTimeOffset OccurredAt);
+    DateTimeOffset OccurredAt)
+{
+    /// <summary>
+    /// The app's reference the event carries back from the purchase's checkout; null for an event that carries none.
+    /// The stub writes it exactly as given, where its provider's event carries the checkout's metadata, under the
+    /// <see cref="ReferenceProofOptions.ReferenceField"/> of the options its fixture was registered with, and writes
+    /// no such field when it is null.
+    /// </summary>
+    public string? Reference { get; init; }
+
+    /// <summary>
+    /// The reference's proof the event carries beside <see cref="Reference"/>; null for an event that carries none.
+    /// The stub writes it exactly as given, a proof that does not verify and an empty one included, under the
+    /// <see cref="ReferenceProofOptions.ProofField"/> of the options its fixture was registered with, and writes no
+    /// such field when it is null.
+    /// </summary>
+    public string? Proof { get; init; }
+}
