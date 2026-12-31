@@ -20,6 +20,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   subscription or customer id the kit passes (the kit makes its own ids for each check), and that turns
   `StubAnswer.ClientError` into a refusal its package reads as Rejected, not a 429. `IBillingProviderStub.Answer` and
   `StubAnswer.ClientError` now say so. Nothing changes for a package that does not derive the suite.
+- `CheckoutConformance<TFixture>`, the checkout suite (UC-03, FR-CK-01 to FR-CK-15). A provider's test project
+  derives it once per fixture and inherits fifteen checks, each read from the capability declaration: a checkout in
+  a declared hosted style answers a session with a `Url`, and in a declared embedded style one with a `Url` or a
+  `ClientSecret`; an undeclared style, a coupon code or a plan or product code that is not in its map, a reference
+  of 201 characters, a quantity of zero and a malformed customer email are each Rejected with the library's
+  `billing.` code before any stub call; a well-formed customer email with no customer id reaches the stub; every
+  declared checkout status read through `GetCheckoutStateAsync` answers its declared state and the raw status, and
+  an undeclared one Unavailable; canceling an open checkout answers Canceled for a provider declared able to cancel
+  and NotCancelable with the stub's expiry for one declared unable; and canceling an expired or a paid checkout
+  answers AlreadyExpired or AlreadyPaid. A failure names the rule and the operation: core BR-04, BR-14, BR-15,
+  BR-17 to BR-20, BR-29 or BR-48, and BR-01 when a call throws. A check the declaration makes moot (a style it does
+  not list, the other answer to `CanCancelCheckout`, no declared status with the Open, Expired or Paid state) passes
+  without calling the provider.
+- A package that derives it needs no new member on its stub or fixture. Its stub answers `StubAnswer.Ok` for
+  `CreateCheckout` in the style the request asks for and records the email in `StubCall.CustomerEmail`; reports a
+  `StubAnswer.Status` queued for `GetCheckoutState` or `CancelCheckout` exactly as given, with its expiry, as what
+  the checkout of that call is, a status its provider does not document included; and, for a cancel, answers every
+  request its package makes to cancel that checkout and lets an open one be canceled where the provider can.
+  `IBillingProviderStub.Answer`, `StubAnswer.Status` and `StubCall.CustomerEmail` now say so.
 
 ## [0.4.0] - 2026-12-15
 

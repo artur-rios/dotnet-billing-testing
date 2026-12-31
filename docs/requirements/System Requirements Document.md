@@ -364,7 +364,7 @@ The names below are the kit's public .NET API; the namespace is `ArturRios.Billi
 | Member | Description | Requirement |
 | --- | --- | --- |
 | `BillingResultConformance<TFixture>` | Checks of §3.2 for every operation. | FR-PL-01, FR-RS-01 – FR-RS-09 |
-| `CheckoutConformance<TFixture>` | Checks of §3.3. | FR-PL-01, FR-CK-01 – FR-CK-13 |
+| `CheckoutConformance<TFixture>` | Checks of §3.3. | FR-PL-01, FR-CK-01 – FR-CK-15 |
 | `SubscriptionConformance<TFixture>` | Checks of §3.4. | FR-PL-01, FR-SU-01 – FR-SU-09 |
 | `PortalAndPriceConformance<TFixture>` | Checks of §3.5. | FR-PL-01, FR-PP-01 – FR-PP-03 |
 | `PaymentGatewayConformance<TFixture>` | Checks of §3.13 for a gateway package. | FR-GP-01, FR-GK-01 – FR-GK-21 |

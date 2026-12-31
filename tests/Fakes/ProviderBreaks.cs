@@ -76,5 +76,79 @@ public enum ProviderBreaks
     /// Cancels no checkout: it reads the checkout, sending no key, and answers NotCancelable with its expiry. A break
     /// only for a provider declared able to cancel.
     /// </summary>
-    CannotCancelCheckout
+    CannotCancelCheckout,
+
+    /// <summary>Opens a hosted checkout with a client secret and no address (core BR-19).</summary>
+    OpensHostedCheckoutsWithoutAUrl,
+
+    /// <summary>
+    /// Opens an embedded checkout with an address and no client secret, as a provider whose page the app opens does:
+    /// never a break.
+    /// </summary>
+    EmbedsWithAUrl,
+
+    /// <summary>Calls its API before refusing a request the library refuses (core BR-29).</summary>
+    CallsBeforeRefusingRequests,
+
+    /// <summary>Refuses what the library refuses with a code of its own (core BR-29).</summary>
+    RefusesWithItsOwnCodes,
+
+    /// <summary>Opens a checkout whose coupon code is not in its coupon map, without the coupon (core BR-18).</summary>
+    IgnoresUnknownCoupons,
+
+    /// <summary>Takes a reference of 201 characters, one more than the contract allows (core BR-04).</summary>
+    AcceptsA201CharacterReference,
+
+    /// <summary>Takes a quantity of zero, one less than the contract allows (core BR-17).</summary>
+    AcceptsAQuantityOfZero,
+
+    /// <summary>Opens a checkout for a plan or product code that is not in its plan map (core BR-20).</summary>
+    SellsUnmappedCodes,
+
+    /// <summary>Refuses a product code that is not in its plan map as an unknown plan (core BR-20).</summary>
+    ReportsAnUnknownProductAsAnUnknownPlan,
+
+    /// <summary>Checks no customer email (core BR-48).</summary>
+    SkipsEmailValidation,
+
+    /// <summary>Refuses every customer email as malformed (core BR-48).</summary>
+    RefusesEveryEmail,
+
+    /// <summary>Sends its API no customer email (core BR-48).</summary>
+    DropsTheCustomerEmail,
+
+    /// <summary>Sends its API another email than the customer's (core BR-48).</summary>
+    SendsAnotherEmail,
+
+    /// <summary>Reads every checkout its API documents as Open (core BR-15).</summary>
+    ReadsEveryCheckoutAsOpen,
+
+    /// <summary>Reports a checkout's status in upper case, not as its API wrote it (core BR-15).</summary>
+    NormalizesRawStatuses,
+
+    /// <summary>Reads a checkout status its API does not document as Open (core BR-15).</summary>
+    GuessesUndocumentedStatuses,
+
+    /// <summary>Answers a checkout status its API does not document Rejected (core BR-15).</summary>
+    RejectsUndocumentedStatuses,
+
+    /// <summary>Throws on a checkout status its API does not document (core BR-01).</summary>
+    ThrowsOnUndocumentedStatuses,
+
+    /// <summary>Cancels a checkout that had already expired, and answers Canceled (core BR-14).</summary>
+    CancelsExpiredCheckouts,
+
+    /// <summary>Cancels a checkout that had already been paid, and answers Canceled (core BR-14).</summary>
+    CancelsPaidCheckouts,
+
+    /// <summary>
+    /// Cancels no checkout, and answers NotCancelable with an expiry of its own, not the one its API gave (core BR-14).
+    /// </summary>
+    CannotCancelAndInventsTheExpiry,
+
+    /// <summary>
+    /// Cancels no checkout, and answers NotCancelable without looking at the checkout's status, expired and paid ones
+    /// included (core BR-14).
+    /// </summary>
+    CannotCancelWhateverTheStatus
 }

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using ArturRios.Billing.Testing.Tests.Fakes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Xunit.Sdk;
 
 namespace ArturRios.Billing.Testing.Tests.Suites;
 
@@ -46,7 +47,9 @@ public class ProviderDriverTests
         (StubAnswer.Timeout(), "times out"),
         (StubAnswer.NetworkFailure(), "fails at the network"),
         (StubAnswer.NotWhatWasAsked(), "answers something that is not what was asked"),
-        (StubAnswer.Status("open"), "answers Status")
+        (StubAnswer.Status("open"), "reports the status 'open'"),
+        (StubAnswer.Status("open", expiresAt: new DateTimeOffset(2026, 1, 16, 11, 0, 0, TimeSpan.Zero)),
+            "reports the status 'open'")
     ];
 
     public static TheoryData<int> StubAnswerCaseNumbers => [.. Enumerable.Range(0, StubAnswerCases.Length)];
@@ -99,6 +102,55 @@ public class ProviderDriverTests
     }
 
     [Fact]
+    public async Task GivenACheck_WhenTheDriverMakesCheckouts_ThenEachIsASubscriptionToTheCatalogPlanWithItsOwnReference()
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var driver = new ProviderDriver(Check(new FakeFixture(), services));
+
+        // When
+        var (first, embedded) = (driver.Subscription(), driver.Subscription(CheckoutStyles.Embedded));
+
+        // Then: monthly, for one seat, in the declared style unless another is asked, and nothing else set
+        Assert.Equal(CheckoutRequest.ForSubscription("kit-plan", BillingCycles.Monthly, "kit_reference_abcdef12_1",
+            CheckoutStyles.Hosted), first);
+        Assert.Equal(CheckoutRequest.ForSubscription("kit-plan", BillingCycles.Monthly, "kit_reference_abcdef12_2",
+            CheckoutStyles.Embedded), embedded);
+    }
+
+    [Fact]
+    public async Task GivenACodeOfTheChecksOwnRefusedAsUnknown_WhenTheDriverOpensTheCheckout_ThenTheRefusalIsItsAnswer()
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var driver = new ProviderDriver(Check(new FakeFixture(), services));
+
+        // When
+        var answer = await driver.OpenAsync(driver.Subscription() with { Code = driver.Next("plan") },
+            "when asked for a plan code that is not in the plan map");
+
+        // Then
+        Assert.Equal("Rejected with billing.unknown_plan", answer.ToString());
+    }
+
+    [Fact]
+    public async Task GivenTheCatalogPlanRefusedAsUnknown_WhenTheDriverOpensTheCheckout_ThenTheCheckFailsNamingTheCatalogCode()
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var driver = new ProviderDriver(Check(new FakeFixture(), services, "another-plan:price_month:price_year"));
+
+        // When
+        var failure = await Record.ExceptionAsync(() =>
+            driver.OpenAsync(driver.Subscription(), "when the stub answers Ok"));
+
+        // Then
+        Assert.IsType<FailException>(failure);
+        Assert.Contains("Kit FR-PL-08", failure.Message);
+        Assert.Contains("'kit-plan'", failure.Message);
+    }
+
+    [Fact]
     public async Task GivenAStubCallBeforeAMark_WhenTheCallsSinceAreRead_ThenOnlyTheLaterOnesAreListed()
     {
         // Given
@@ -132,8 +184,9 @@ public class ProviderDriverTests
 
     private static ProviderAnswer Answer<T>(BillingResult<T> result) => ProviderAnswer.Of(result);
 
-    private static CheckContext Check(FakeFixture fixture, IServiceProvider services) => new(fixture,
-        new FakeBillingProvider("fake", fixture.FakeStub, PlanMap.Parse("kit-plan:price_month:price_year", "PLANS"),
+    private static CheckContext Check(FakeFixture fixture, IServiceProvider services,
+        string plans = "kit-plan:price_month:price_year") => new(fixture,
+        new FakeBillingProvider("fake", fixture.FakeStub, PlanMap.Parse(plans, "PLANS"),
             NullLogger<FakeBillingProvider>.Instance), new FixedClock(ConformanceSuite<FakeFixture>.KitNow),
         new LogCapture(), "KIT_ABCDEF12", new Dictionary<string, string>(), services);
 

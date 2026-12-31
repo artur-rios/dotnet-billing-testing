@@ -8,6 +8,10 @@ public sealed record StubCall(ProviderOperations Operation)
     public string? IdempotencyKey { get; init; }
 
     /// <summary>The customer email a checkout passed, when it passed one.</summary>
+    /// <remarks>
+    /// The stub reports it on the <see cref="ProviderOperations.CreateCheckout"/> call, also where its provider's API
+    /// takes the email in a request of its own, such as one that finds or creates the customer before the checkout.
+    /// </remarks>
     public string? CustomerEmail { get; init; }
 
     /// <summary>The timing a subscription cancellation asked for.</summary>
