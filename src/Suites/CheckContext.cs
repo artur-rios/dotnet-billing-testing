@@ -20,6 +20,8 @@ public sealed class CheckContext
         Settings = settings;
         Services = services;
         ProofOptions = proofOptions ?? ReferenceProofOptions.Default;
+        Sentinels = new Sentinels(prefix[4..].ToLowerInvariant());
+        Audit = new LogAudit(logs, Sentinels);
     }
 
     /// <summary>The check's fixture.</summary>
@@ -46,6 +48,12 @@ public sealed class CheckContext
     /// <summary>Every log line the provider under test wrote during the check.</summary>
     public LogCapture Logs { get; }
 
+    /// <summary>
+    /// The check's sentinel values: every customer, subscription and checkout id, reference, key and secret the kit
+    /// makes for the check, none of which a log line may carry.
+    /// </summary>
+    public Sentinels Sentinels { get; }
+
     /// <summary>The kit prefix the provider's settings are under.</summary>
     public string Prefix { get; }
 
@@ -57,6 +65,9 @@ public sealed class CheckContext
 
     /// <summary>The reference proof options the fixture was registered with: the library's defaults unless the check says.</summary>
     internal ReferenceProofOptions ProofOptions { get; }
+
+    /// <summary>What the check's log lines are held to once the check has passed (the kit's BR-16).</summary>
+    internal LogAudit Audit { get; }
 
     /// <summary>The running test's cancellation token, to pass to every call.</summary>
     public CancellationToken CancellationToken => TestContext.Current.CancellationToken;

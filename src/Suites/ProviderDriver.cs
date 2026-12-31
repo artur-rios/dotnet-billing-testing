@@ -47,13 +47,10 @@ internal sealed class ProviderDriver
     ];
 
     private readonly CheckContext _check;
-    private readonly string _suffix;
-    private int _next;
 
     public ProviderDriver(CheckContext check)
     {
         _check = check;
-        _suffix = check.Prefix[4..].ToLowerInvariant();
         Style = check.Capabilities.Styles.Order().First();
     }
 
@@ -61,12 +58,16 @@ internal sealed class ProviderDriver
     public CheckoutStyles Style { get; }
 
     /// <summary>The provider error code the kit programs client errors with, unique to the check.</summary>
-    public string ErrorCode => $"kit_refused_{_suffix}";
+    public string ErrorCode => $"kit_refused_{_check.Sentinels.Tag}";
 
     public IBillingProviderStub Stub => _check.Stub;
 
-    /// <summary>A value of a kind (an id, a key, a reference) no other check and no other call of this check uses.</summary>
-    public string Next(string kind) => $"kit_{kind}_{_suffix}_{++_next}";
+    /// <summary>
+    /// A value of a kind no other check and no other call of this check uses. A <c>customer</c>, <c>subscription</c>
+    /// or <c>checkout</c> id, a <c>reference</c>, a <c>key</c> and a <c>secret</c> are sentinels of the check, which
+    /// no log line may carry (the kit's BR-16); a value of any other kind (an event id, a status, a plan code) is not.
+    /// </summary>
+    public string Next(string kind) => _check.Sentinels.Next(kind);
 
     /// <summary>The calls the stub received after <paramref name="mark"/> calls.</summary>
     public IReadOnlyList<StubCall> Since(int mark) => [.. Stub.Calls.Skip(mark)];
@@ -201,8 +202,10 @@ internal sealed class ProviderDriver
     public WebhookReading Read(IReadOnlyDictionary<string, string> headers, string body, DateTimeOffset now,
         string circumstance)
     {
+        _check.Audit.Sent(body);
         try
         {
+            using var call = _check.Audit.During(nameof(IBillingProvider.ReadWebhook));
             return _check.Provider.ReadWebhook(headers, body, now);
         }
         catch (Exception exception)
@@ -268,6 +271,7 @@ internal sealed class ProviderDriver
         var token = _check.CancellationToken;
         try
         {
+            using var call = _check.Audit.During(operation.ToString());
             switch (operation)
             {
                 case ProviderOperations.CreateCheckout:
@@ -309,11 +313,12 @@ internal sealed class ProviderDriver
     }
 
     // One call of the check's own making: its answer, or the check's failure under core BR-01 when it throws.
-    private static async Task<ProviderAnswer> AnsweredAsync<T>(ProviderOperations operation, string circumstance,
+    private async Task<ProviderAnswer> AnsweredAsync<T>(ProviderOperations operation, string circumstance,
         Func<Task<BillingResult<T>>> call)
     {
         try
         {
+            using var made = _check.Audit.During(operation.ToString());
             return ProviderAnswer.Of(await call());
         }
         catch (Exception exception)
@@ -328,6 +333,7 @@ internal sealed class ProviderDriver
         BillingResult<CheckoutSession> result;
         try
         {
+            using var call = _check.Audit.During(nameof(ProviderOperations.CreateCheckout));
             result = await _check.Provider.CreateCheckoutAsync(request, idempotencyKey, _check.CancellationToken);
         }
         catch (Exception exception)

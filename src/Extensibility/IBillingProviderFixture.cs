@@ -14,6 +14,10 @@ namespace ArturRios.Billing.Testing;
 public interface IBillingProviderFixture
 {
     /// <summary>The webhook secret the settings carry, which <see cref="Signer"/> signs with.</summary>
+    /// <remarks>
+    /// A sentinel made for the fixture, never a real secret, of eight characters or more: every check fails when a
+    /// log line of the provider under test carries it (the kit's BR-16).
+    /// </remarks>
     string WebhookSecret { get; }
 
     /// <summary>The provider's stub, which every request of the provider under test must reach.</summary>
@@ -58,6 +62,11 @@ public interface IBillingProviderFixture
     /// The settings the provider needs under <paramref name="prefix"/>, mapping every code of
     /// <paramref name="catalog"/> to the provider's ids, with sentinel keys and secrets, never real ones.
     /// </summary>
+    /// <remarks>
+    /// Every check fails when a log line of the provider under test carries the value of a setting whose name says it
+    /// holds a key, a secret, a token or a password (<c>API_KEY</c>, <c>WEBHOOK_SECRET</c>, <c>ACCESS_TOKEN</c>): make
+    /// each a value of eight characters or more that no line would carry by chance (the kit's BR-16).
+    /// </remarks>
     /// <param name="prefix">The kit prefix to put the settings under.</param>
     /// <param name="catalog">The catalog whose codes the settings map.</param>
     /// <returns>The settings, by full name.</returns>

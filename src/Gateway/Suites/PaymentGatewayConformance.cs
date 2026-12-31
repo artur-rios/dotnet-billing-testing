@@ -505,7 +505,7 @@ public abstract class PaymentGatewayConformance<TFixture> : GatewayConformanceSu
         secrets = secrets.Concat((factory?.CredentialFields ?? []).Where(field => field.IsSecret)
             .Where(field => check.Fixture.Credentials.ContainsKey(field.Name))
             .Select(field => ($"the secret credential {field.Name}", check.Fixture.Credentials[field.Name])));
-        secrets = secrets.Concat(check.Settings.Where(setting => SecretName(setting.Key))
+        secrets = secrets.Concat(check.Settings.Where(setting => LogAudit.NamesASecret(setting.Key))
             .Select(setting => ($"the setting {setting.Key}", setting.Value)));
         var forbidden = secrets.Where(secret => !string.IsNullOrEmpty(secret.Value)).ToList();
         foreach (var line in check.Logs.Lines)
@@ -949,10 +949,6 @@ public abstract class PaymentGatewayConformance<TFixture> : GatewayConformanceSu
 
         return string.Join(" ", messages);
     }
-
-    private static bool SecretName(string name) =>
-        new[] { "SECRET", "KEY", "TOKEN", "PASSWORD" }.Any(word =>
-            name.Contains(word, StringComparison.OrdinalIgnoreCase));
 
     private sealed record Refusal(string Description, string Rule, string Code, Func<Task<GatewayAnswer>> Call);
 }

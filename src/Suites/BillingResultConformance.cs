@@ -140,7 +140,7 @@ public abstract class BillingResultConformance<TFixture> : ConformanceSuite<TFix
         (string Key, string Description, string Code)[] keys =
         [
             ("", "an empty idempotency key", BillingErrorCodes.IdempotencyKeyMissing),
-            (new string('k', tooLong), $"an idempotency key of {tooLong} characters",
+            (kit.Next("key").PadRight(tooLong, 'k'), $"an idempotency key of {tooLong} characters",
                 BillingErrorCodes.IdempotencyKeyTooLong)
         ];
         foreach (var operation in ProviderDriver.KeyedOperations)

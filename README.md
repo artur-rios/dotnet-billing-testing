@@ -15,10 +15,11 @@ against instead of a payment company.
 > Of the provider checks (M-03 to M-05), the operation checks (M-03) are built and ship in the next release:
 > the billing result checks, `BillingResultConformance<TFixture>`, the checkout checks,
 > `CheckoutConformance<TFixture>`, the subscription checks, `SubscriptionConformance<TFixture>`, and the
-> portal and price checks, `PortalAndPriceConformance<TFixture>`. So are two of the three webhook and security
-> checks (M-04): the webhook reading checks, `WebhookConformance<TFixture>`, and the reference proof checks,
-> `ReferenceProofConformance<TFixture>`. The logging checks (M-04) and the settings and billing-off checks (M-05)
-> are not yet (see [Roadmap](#roadmap)).
+> portal and price checks, `PortalAndPriceConformance<TFixture>`. So are the webhook and security checks (M-04):
+> the webhook reading checks, `WebhookConformance<TFixture>`, the reference proof checks,
+> `ReferenceProofConformance<TFixture>`, and the logging check, which is no suite of its own: every check of these
+> six suites ends with it, and fails when the provider logged an id, a reference, a key, a secret or a body the kit
+> used. The settings and billing-off checks (M-05) are not yet (see [Roadmap](#roadmap)).
 
 ## What it does
 
@@ -105,8 +106,8 @@ Add it to a provider's **test project** only, never to the provider package itse
 implements `IBillingProviderFixture` — how to build it, its stub, its webhook signer and its
 capability declaration — and its test classes derive from the kit's suites, such as
 `CheckoutConformance<TFixture>` and `WebhookConformance<TFixture>`, inheriting every check. The kit
-also ships `ProgrammableHttpHandler`, `LogCapture` and `FixedClock`, the helpers a provider's stub
-and tests are built on. The [System Requirements
+also ships `ProgrammableHttpHandler`, `LogCapture`, `FixedClock` and `Sentinels`, the helpers a
+provider's stub and tests are built on. The [System Requirements
 Document](docs/requirements/System%20Requirements%20Document.md) lists the whole public API.
 
 ## Testing
@@ -179,7 +180,7 @@ view.
 |---|---|---|---|
 | [#8](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/8) | UC-06 — Check webhook reading | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | done |
 | [#9](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/9) | UC-07 — Check the reference proof | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | done |
-| [#10](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/10) | UC-09 — Check logging hygiene | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+| [#10](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/10) | UC-09 — Check logging hygiene | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | done |
 
 ### M-05 — Settings and billing off
 

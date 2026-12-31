@@ -314,7 +314,7 @@ public abstract class CheckoutConformance<TFixture> : ConformanceSuite<TFixture>
     public Task ACustomerEmailWithNoCustomerIdReachesTheStub() => CheckAsync(async check =>
     {
         var kit = new ProviderDriver(check);
-        var email = $"{kit.Next("customer")}@kit.example";
+        var email = $"{kit.Next("mailbox")}@kit.example";
         check.Stub.Answer(ProviderOperations.CreateCheckout, StubAnswer.Ok());
         var mark = check.Stub.Calls.Count;
         var answer = await kit.OpenAsync(kit.Subscription() with { CustomerEmail = email },
