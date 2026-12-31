@@ -11,6 +11,12 @@ internal static class ProviderRules
 
     public const string Reference = "Core BR-04 and BR-29 (reference)";
 
+    public const string WebhookSignature = "Core BR-08 (webhook signature)";
+
+    public const string WebhookHeaderNames = "Core BR-09 (webhook header names)";
+
+    public const string WebhookReading = "Core BR-10 (webhook reading)";
+
     public const string SubscriptionState = "Core BR-11 and BR-12 (subscription state)";
 
     public const string ScheduledCancellation = "Core BR-12 (scheduled cancellation)";

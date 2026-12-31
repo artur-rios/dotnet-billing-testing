@@ -4,8 +4,8 @@ namespace ArturRios.Billing.Testing.Tests.Fakes;
 
 /// <summary>
 /// The fake provider's stub: answers queued per operation, Ok when none is queued, the bodies of the fake provider's
-/// events, which are JSON, and the prices the fake provider's API lists, in the currencies its fixture says it sells
-/// in.
+/// events, which are JSON, one that is cut short, and the prices the fake provider's API lists, in the currencies its
+/// fixture says it sells in.
 /// </summary>
 /// <param name="currencies">The currencies the stub's prices are sold in, read each time they are listed.</param>
 public sealed class FakeStub(Func<IReadOnlyList<string>> currencies) : IBillingProviderStub
@@ -85,6 +85,17 @@ public sealed class FakeStub(Func<IReadOnlyList<string>> currencies) : IBillingP
                 }, 1, subscriptionEvent.CancelsAt?.ToUnixTimeSeconds())));
     }
 
+    public string PurchaseEventBody(StubPurchaseEvent purchaseEvent)
+    {
+        ArgumentNullException.ThrowIfNull(purchaseEvent);
+        return JsonSerializer.Serialize(new FakeEvent(purchaseEvent.EventId, "purchase.completed",
+            purchaseEvent.OccurredAt.ToUnixTimeSeconds(), null,
+            new FakePurchase(purchaseEvent.PurchaseId, ProductPriceId, 1, 4990, currencies().FirstOrDefault() ?? "BRL")));
+    }
+
+    /// <summary>The fake provider's events are JSON objects: this one stops before its type.</summary>
+    public string MalformedEventBody() => "{\"Id\":\"evt_malformed\",\"Type\":";
+
     public StubAnswer Serve(StubCall call)
     {
         lock (_gate)
@@ -102,7 +113,17 @@ public sealed class FakeStub(Func<IReadOnlyList<string>> currencies) : IBillingP
 /// <param name="Type">The event's type.</param>
 /// <param name="Created">When it happened, in Unix seconds.</param>
 /// <param name="Subscription">The subscription it is about, if any.</param>
-public sealed record FakeEvent(string? Id, string? Type, long Created, FakeSubscription? Subscription);
+/// <param name="Purchase">The one-off purchase it is about, if any.</param>
+public sealed record FakeEvent(string? Id, string? Type, long Created, FakeSubscription? Subscription,
+    FakePurchase? Purchase = null);
+
+/// <summary>A one-off purchase as the fake provider's events carry it.</summary>
+/// <param name="Id">The purchase's id.</param>
+/// <param name="Price">The id of the price that was paid.</param>
+/// <param name="Quantity">The number of units bought.</param>
+/// <param name="Amount">What was paid, in the currency's minor units.</param>
+/// <param name="Currency">The currency's ISO 4217 code.</param>
+public sealed record FakePurchase(string Id, string Price, int Quantity, long Amount, string Currency);
 
 /// <summary>A subscription as the fake provider's events carry it.</summary>
 /// <param name="Id">The subscription's id.</param>

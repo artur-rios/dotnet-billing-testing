@@ -20,6 +20,8 @@ public class FakeFixture : IBillingProviderFixture
 
     public virtual IWebhookSigner Signer => new FakeSigner(WebhookSecret);
 
+    public virtual IWebhookSigner SignerWithAnotherSecret => new FakeSigner($"{WebhookSecret}_another");
+
     public virtual ProviderCapabilities Capabilities => new()
     {
         Styles = new HashSet<CheckoutStyles> { CheckoutStyles.Hosted },
@@ -64,8 +66,11 @@ public class FakeFixture : IBillingProviderFixture
         var webhookSecret = settings.Optional("WEBHOOK_SECRET");
         services.AddSingleton<IBillingProvider>(provider => new FakeBillingProvider(ProviderName, FakeStub, plans,
             provider.GetRequiredService<ILogger<FakeBillingProvider>>(), ApiClient(provider), Breaks, coupons,
-            SupportedStyles, webhookSecret));
+            SupportedStyles, webhookSecret, AcceptedTolerance));
     }
+
+    /// <summary>How far from <c>now</c> the registered provider takes a signature: as declared, for the conforming fixture.</summary>
+    protected virtual TimeSpan AcceptedTolerance => Capabilities.WebhookTolerance;
 
     /// <summary>The checkout styles the registered provider opens: the declared ones, for the conforming fixture.</summary>
     protected virtual IReadOnlyCollection<CheckoutStyles> SupportedStyles => [.. Capabilities.Styles];

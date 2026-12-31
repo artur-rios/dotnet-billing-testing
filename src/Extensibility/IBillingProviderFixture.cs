@@ -22,6 +22,17 @@ public interface IBillingProviderFixture
     /// <summary>Signs webhook bodies the way the provider does.</summary>
     IWebhookSigner Signer { get; }
 
+    /// <summary>
+    /// Signs webhook bodies the way <see cref="Signer"/> does, with a secret of the provider's form that is not
+    /// <see cref="WebhookSecret"/>.
+    /// </summary>
+    /// <remarks>
+    /// The kit cannot make a secret in a provider's form, so the fixture gives the signer: the provider under test,
+    /// registered with <see cref="WebhookSecret"/>, must read a webhook this one signed as Invalid (core BR-08). It
+    /// writes the same headers as <see cref="Signer"/>, with another signature.
+    /// </remarks>
+    IWebhookSigner SignerWithAnotherSecret { get; }
+
     /// <summary>The provider's capability declaration, which the kit validates before every check.</summary>
     ProviderCapabilities Capabilities { get; }
 

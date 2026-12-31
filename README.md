@@ -15,8 +15,9 @@ against instead of a payment company.
 > Of the provider checks (M-03 to M-05), the operation checks (M-03) are built and ship in the next release:
 > the billing result checks, `BillingResultConformance<TFixture>`, the checkout checks,
 > `CheckoutConformance<TFixture>`, the subscription checks, `SubscriptionConformance<TFixture>`, and the
-> portal and price checks, `PortalAndPriceConformance<TFixture>`. The webhook, reference proof, logging,
-> settings and billing-off checks (M-04, M-05) are not yet (see [Roadmap](#roadmap)).
+> portal and price checks, `PortalAndPriceConformance<TFixture>`. So are the first of the webhook and security
+> checks (M-04), the webhook reading checks, `WebhookConformance<TFixture>`. The reference proof and logging
+> checks (M-04) and the settings and billing-off checks (M-05) are not yet (see [Roadmap](#roadmap)).
 
 ## What it does
 
@@ -175,7 +176,7 @@ view.
 
 | Issue | Work | Spec | Status |
 |---|---|---|---|
-| [#8](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/8) | UC-06 — Check webhook reading | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+| [#8](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/8) | UC-06 — Check webhook reading | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | done |
 | [#9](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/9) | UC-07 — Check the reference proof | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
 | [#10](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/10) | UC-09 — Check logging hygiene | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
 
