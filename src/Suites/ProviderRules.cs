@@ -33,6 +33,10 @@ internal static class ProviderRules
 
     public const string UnmappedProviderId = "Core BR-21 (provider id outside the plan map)";
 
+    public const string Price = "Core BR-22 (price)";
+
+    public const string PriceCurrencies = "Core BR-42 (price currencies)";
+
     public const string IdempotencyKey = "Core BR-47 (idempotency key)";
 
     public const string CustomerEmail = "Core BR-48 (customer email)";

@@ -16,8 +16,9 @@ namespace ArturRios.Billing.Testing.Tests.Fakes;
 /// code and a quantity change below one are refused before any call, and a cancellation is sent with its timing. An
 /// event is read only when <see cref="FakeSigner"/> signed it, under the provider's webhook secret, within five
 /// minutes of <c>now</c>: its subscription keeps its raw status, has no plan code when its price is not in the plan
-/// map, and is set to cancel when the event says when. Given a <see cref="ProviderBreaks"/>, it breaks exactly that
-/// rule.
+/// map, and is set to cancel when the event says when. The portal opens at an absolute address, and the prices are
+/// the ones the stub lists that the plan map holds, each under its code and cycle with every amount the stub gives;
+/// a price the map does not hold is left out. Given a <see cref="ProviderBreaks"/>, it breaks exactly that rule.
 /// When given an API client, reading prices also calls it, as a provider whose requests go over HTTP does.
 /// </summary>
 public sealed class FakeBillingProvider(
@@ -100,7 +101,9 @@ public sealed class FakeBillingProvider(
     public Task<BillingResult<Uri>> CreatePortalSessionAsync(string customerId, string? subscriptionId,
         CancellationToken cancellationToken) =>
         Task.FromResult(Serve(new StubCall(ProviderOperations.CreatePortalSession),
-            _ => new Uri("https://portal.fake.invalid/session")));
+            _ => breaks == ProviderBreaks.AnswersARelativePortalAddress
+                ? new Uri("/session", UriKind.Relative)
+                : new Uri("https://portal.fake.invalid/session")));
 
     public async Task<BillingResult<IReadOnlyList<Price>>> GetPricesAsync(CancellationToken cancellationToken)
     {
@@ -121,8 +124,72 @@ public sealed class FakeBillingProvider(
             }
         }
 
-        return Serve<IReadOnlyList<Price>>(new StubCall(ProviderOperations.GetPrices),
-            _ => [new Price("kit-product", null, [new PriceAmount(1990, "BRL")])]);
+        return Serve(new StubCall(ProviderOperations.GetPrices), _ => Prices());
+    }
+
+    // The prices the API lists that the plan map holds, each under its code and cycle; one made by hand, which the
+    // map does not hold, is left out (core BR-21).
+    private IReadOnlyList<Price> Prices()
+    {
+        var prices = new List<Price>();
+        foreach (var listed in stub.PriceList)
+        {
+            if (plans.Find(listed.Id) is not { } entry ||
+                (entry.Cycle, breaks) is (BillingCycles.Yearly, ProviderBreaks.LeavesOutYearlyPrices)
+                    or (null, ProviderBreaks.LeavesOutProductPrices))
+            {
+                continue;
+            }
+
+            var cycle = entry.Cycle is null && breaks == ProviderBreaks.PricesProductsMonthly
+                ? BillingCycles.Monthly
+                : entry.Cycle;
+            prices.Add(Price(entry.Code, cycle, listed.Amounts));
+            if (breaks == ProviderBreaks.ListsEveryPriceTwice)
+            {
+                prices.Add(Price(entry.Code, cycle, listed.Amounts));
+            }
+        }
+
+        if (breaks == ProviderBreaks.ListsANullPrice)
+        {
+            prices.Add(null!);
+        }
+
+        return prices;
+    }
+
+    // A price with every amount the API gives, in minor units (core BR-22 and BR-42). The breaks the library's
+    // constructors refuse are forged around them.
+    private Price Price(string code, BillingCycles? cycle, IReadOnlyList<FakeAmount> listed)
+    {
+        return breaks switch
+        {
+            ProviderBreaks.ReportsOneAmountPerPrice => new Price(code, cycle, [Amount(listed[0])]),
+            ProviderBreaks.ReadsAmountsAsNegative => new Price(code, cycle,
+                listed.Select(amount => new PriceAmount(-amount.Amount, amount.Currency))),
+            ProviderBreaks.PricesEverythingAtZero => new Price(code, cycle,
+                listed.Select(amount => new PriceAmount(0, amount.Currency))),
+            ProviderBreaks.ForgesNegativeAmounts => Forged(amount => ForgedPrices.Amount(-1, amount.Currency)),
+            ProviderBreaks.ForgesTwoLetterCurrencies => Forged(amount =>
+                ForgedPrices.Amount(amount.Amount, amount.Currency[..2])),
+            ProviderBreaks.ForgesFourLetterCurrencies => Forged(amount =>
+                ForgedPrices.Amount(amount.Amount, $"{amount.Currency}X")),
+            ProviderBreaks.ForgesCurrenciesWithADigit => Forged(amount =>
+                ForgedPrices.Amount(amount.Amount, $"{amount.Currency[..2]}4")),
+            ProviderBreaks.ForgesAmountsWithNoCurrency => Forged(amount => ForgedPrices.Amount(amount.Amount, null)),
+            ProviderBreaks.ForgesNullAmounts => Forged(_ => null),
+            ProviderBreaks.ForgesPricesWithNoAmount => ForgedPrices.Price(code, cycle, []),
+            ProviderBreaks.ForgesPricesWithNoAmountList => ForgedPrices.Price(code, cycle, null),
+            ProviderBreaks.ForgesTwoAmountsInOneCurrency => ForgedPrices.Price(code, cycle,
+                [Amount(listed[0]), Amount(listed[0])]),
+            _ => new Price(code, cycle, listed.Select(Amount))
+        };
+
+        Price Forged(Func<FakeAmount, PriceAmount?> amount) =>
+            ForgedPrices.Price(code, cycle, [.. listed.Select(amount)]);
+
+        static PriceAmount Amount(FakeAmount amount) => new(amount.Amount, amount.Currency);
     }
 
     public WebhookReading ReadWebhook(IReadOnlyDictionary<string, string> headers, string body, DateTimeOffset now)

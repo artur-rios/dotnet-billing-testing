@@ -10,7 +10,9 @@ namespace ArturRios.Billing.Testing.Tests.Fakes;
 /// </summary>
 public class FakeFixture : IBillingProviderFixture
 {
-    public FakeStub FakeStub { get; } = new();
+    public FakeFixture() => FakeStub = new FakeStub(() => StubCurrencies);
+
+    public FakeStub FakeStub { get; }
 
     public string WebhookSecret { get; } = $"whsec_{Guid.NewGuid():N}";
 
@@ -48,7 +50,7 @@ public class FakeFixture : IBillingProviderFixture
             [$"{prefix}_API_KEY"] = $"sk_fake_{Guid.NewGuid():N}",
             [$"{prefix}_WEBHOOK_SECRET"] = WebhookSecret,
             [$"{prefix}_PLANS"] = $"{catalog.PlanCode}:{FakeStub.MonthlyPriceId}:{FakeStub.YearlyPriceId}," +
-                                  $"{catalog.ProductCode}:price_once",
+                                  $"{catalog.ProductCode}:{FakeStub.ProductPriceId}",
             [$"{prefix}_COUPONS"] = $"{catalog.CouponCode}:discount_fake"
         };
 
@@ -67,6 +69,9 @@ public class FakeFixture : IBillingProviderFixture
 
     /// <summary>The checkout styles the registered provider opens: the declared ones, for the conforming fixture.</summary>
     protected virtual IReadOnlyCollection<CheckoutStyles> SupportedStyles => [.. Capabilities.Styles];
+
+    /// <summary>The currencies the stub's prices are sold in: the declared ones, for the conforming fixture.</summary>
+    protected virtual IReadOnlyList<string> StubCurrencies => Capabilities.Currencies;
 
     protected virtual HttpClient? ApiClient(IServiceProvider provider) => null;
 

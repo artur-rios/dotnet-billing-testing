@@ -206,5 +206,67 @@ public enum ProviderBreaks
     AnswersCancellationsLocally,
 
     /// <summary>Throws when asked to cancel a subscription at the end of its period (core BR-01).</summary>
-    ThrowsOnAPeriodEndCancellation
+    ThrowsOnAPeriodEndCancellation,
+
+    /// <summary>Answers the portal with a relative address (kit FR-PP-01).</summary>
+    AnswersARelativePortalAddress,
+
+    /// <summary>Lists no price for the yearly cycle of a plan (core BR-22).</summary>
+    LeavesOutYearlyPrices,
+
+    /// <summary>Lists no price for a one-off product (core BR-22).</summary>
+    LeavesOutProductPrices,
+
+    /// <summary>Lists every price twice (core BR-22).</summary>
+    ListsEveryPriceTwice,
+
+    /// <summary>Lists a null among its prices (core BR-42).</summary>
+    ListsANullPrice,
+
+    /// <summary>Lists a one-off product's price with a monthly cycle (core BR-22).</summary>
+    PricesProductsMonthly,
+
+    /// <summary>
+    /// Reports the first amount of each price and no other: a break only for a provider declared to sell in more than
+    /// one currency (core BR-42).
+    /// </summary>
+    ReportsOneAmountPerPrice,
+
+    /// <summary>
+    /// Reads every amount as negative and builds a <see cref="PriceAmount"/> of it, which the library refuses: the
+    /// refusal escapes (core BR-01).
+    /// </summary>
+    ReadsAmountsAsNegative,
+
+    /// <summary>Lists every price at zero, the least an amount can be, as what is free costs: never a break.</summary>
+    PricesEverythingAtZero,
+
+    /// <summary>
+    /// Answers prices with an amount of minus one, forged around the library's constructors (core BR-22).
+    /// </summary>
+    ForgesNegativeAmounts,
+
+    /// <summary>Answers prices with a currency code of two letters, forged (core BR-22).</summary>
+    ForgesTwoLetterCurrencies,
+
+    /// <summary>Answers prices with a currency code of four letters, forged (core BR-22).</summary>
+    ForgesFourLetterCurrencies,
+
+    /// <summary>Answers prices with a currency code of three characters that are not all letters, forged (core BR-22).</summary>
+    ForgesCurrenciesWithADigit,
+
+    /// <summary>Answers prices whose amounts have no currency code, forged (core BR-22).</summary>
+    ForgesAmountsWithNoCurrency,
+
+    /// <summary>Answers prices holding a null in place of an amount, forged (core BR-22).</summary>
+    ForgesNullAmounts,
+
+    /// <summary>Answers prices with no amount, forged (core BR-42).</summary>
+    ForgesPricesWithNoAmount,
+
+    /// <summary>Answers prices with no list of amounts at all, forged (core BR-42).</summary>
+    ForgesPricesWithNoAmountList,
+
+    /// <summary>Answers prices with two amounts in the same currency, forged (core BR-42).</summary>
+    ForgesTwoAmountsInOneCurrency
 }

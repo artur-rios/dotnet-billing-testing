@@ -40,6 +40,13 @@ public interface IBillingProviderStub
     /// <see cref="ProviderOperations.CancelSubscription"/> accepts the cancellation, at once or at the end of the
     /// period, and the stub records which one the request asked for in <see cref="StubCall.CancellationTiming"/>.
     /// </para>
+    /// <para>
+    /// An <see cref="StubAnswerKinds.Ok"/> answer queued for <see cref="ProviderOperations.CreatePortalSession"/>
+    /// accepts the session and gives the portal's address. One queued for <see cref="ProviderOperations.GetPrices"/>
+    /// answers every request the package makes to read its prices, and lists a price for each cycle of the
+    /// conformance catalog's plan and for its product, under the provider ids the fixture's settings map them to,
+    /// each with an amount in every currency the fixture's capability declaration lists.
+    /// </para>
     /// </remarks>
     /// <param name="operation">The operation whose next call gets the answer.</param>
     /// <param name="answer">What the stub does on that call.</param>
