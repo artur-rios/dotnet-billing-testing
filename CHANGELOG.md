@@ -7,6 +7,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `BillingResultConformance<TFixture>`, the first provider suite (UC-02, FR-RS-01 to FR-RS-09). A provider's test
+  project derives it once per fixture and inherits ten checks: every operation answers Ok with its value when the stub
+  answers Ok; Rejected with the stub's code to a client error, except `GetSubscriptionStateAsync`, which answers
+  Unavailable (core BR-13); Unavailable to a server error, a timeout, a network failure and an answer that is not
+  what was asked, one check each; nothing throws; an empty or 256-character idempotency key is Rejected with its
+  `billing.` code before any stub call; and a provider declared to take keys sends each one unchanged. A failure names
+  the rule and the operation: core BR-01, BR-02, BR-03, BR-13 or BR-47.
+- A package that derives it needs a stub that answers every `ProviderOperations` value, for whatever checkout,
+  subscription or customer id the kit passes (the kit makes its own ids for each check), and that turns
+  `StubAnswer.ClientError` into a refusal its package reads as Rejected, not a 429. `IBillingProviderStub.Answer` and
+  `StubAnswer.ClientError` now say so. Nothing changes for a package that does not derive the suite.
+
 ## [0.4.0] - 2026-12-15
 
 References `ArturRios.Billing` 0.3.0 and `ArturRios.Billing.Gateway` 0.3.0.

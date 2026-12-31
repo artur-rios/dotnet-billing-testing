@@ -34,6 +34,16 @@ internal sealed class CheckLifecycle
         }
     }
 
+    public static void RequireCatalogMapped<T>(BillingResult<T> result, string catalogCode)
+    {
+        if (result.Outcome == BillingOutcomes.Rejected && result.ErrorCode is BillingErrorCodes.UnknownPlan
+                or BillingErrorCodes.UnknownProduct or BillingErrorCodes.UnknownCoupon)
+        {
+            throw Failure(KitRules.Catalog, $"the fixture's settings to map the catalog code '{catalogCode}'",
+                $"the provider refused it with {result.ErrorCode}");
+        }
+    }
+
     public static Dictionary<string, string> Copy(IReadOnlyDictionary<string, string>? settings) =>
         new(settings ?? new Dictionary<string, string>(), StringComparer.Ordinal);
 
