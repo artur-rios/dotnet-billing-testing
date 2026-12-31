@@ -72,6 +72,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   with a price for each cycle of the catalog plan and for the catalog product, under the provider ids its
   fixture's settings map them to, each with an amount in every currency its declaration's `Currencies` lists.
   `IBillingProviderStub.Answer` now says so.
+- `WebhookConformance<TFixture>`, the webhook suite (UC-06, FR-WH-01 to FR-WH-10). A provider's test project
+  derives it once per fixture and inherits ten checks of `ReadWebhook`: a subscription event and a purchase event
+  the fixture's signer signed at the check's clock each read as an event; a webhook signed with another secret
+  reads Invalid; so does a signed one sent without its signature header, its other headers kept, and one sent with
+  no header at all; one signed a second more than the declared tolerance before `now` reads Invalid, and so does
+  one signed a second more than it after `now`, a check each; one signed exactly the declared tolerance before
+  `now`, and one exactly after, read as events; the stub's malformed body, signed, reads Unreadable; a signed
+  webhook reads as the same event with its header names in lower, upper and mixed case as with the names the signer
+  wrote; a webhook signed and read with the check's clock set years before, then years after, the system clock
+  reads as an event, so the time checked is the one the caller passes; and reading never throws, and always answers
+  Invalid, Unreadable or an event, for the stub's three bodies and five of the kit's own that are no event (an
+  empty one included), each signed, signed with another secret, sent with no header and sent with headers that
+  hold no signature. A failure names the rule and `ReadWebhook`: core BR-08 for the signature, the tolerance and
+  the caller's time, BR-09 for the header names, BR-10 for the malformed body and for a reading that is none of the
+  three, and BR-01 when a reading throws. The headers reach the provider in a dictionary that matches names
+  exactly, as a host may pass them, so the package finds its headers under any case itself. What an event says
+  about its subscription or its purchase is not this suite's to check.
+- `StubPurchaseEvent`, the neutral description of an event about a one-off purchase: its event id, purchase id and
+  time, and the catalog product that was bought.
 
 ### Upgrading from 0.4.x
 
@@ -87,6 +106,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `GetSubscriptionState` exactly as given, as the status of the subscription that call names, and to record in
   `StubCall.CancellationTiming` the timing each `CancelSubscription` request asked for. `IBillingProviderStub.Answer`,
   `StubAnswer.Status` and `StubCall.CancellationTiming` now say so.
+- **Breaking for a provider's stub:** `IBillingProviderStub` has two more members, which every stub must implement,
+  whether or not its package derives the webhook suite. `string PurchaseEventBody(StubPurchaseEvent purchaseEvent)`
+  returns the unsigned body its provider sends for a paid one-off purchase that belongs to no subscription: the
+  event id and the purchase id written as given, the provider id its fixture's settings map the catalog product to,
+  and one unit, with an amount and a currency its provider sells the product in. Its package must read the signed
+  body as an event. `string MalformedEventBody()` returns an unsigned body its provider would never send, which its
+  package cannot read as an event: one that is not in the provider's wire format, or lacks what every event of the
+  provider carries. Its package must read the signed body Unreadable.
+- **Breaking for a provider's fixture:** `IBillingProviderFixture` has a new member,
+  `IWebhookSigner SignerWithAnotherSecret { get; }`, which every fixture must implement, whether or not its package
+  derives the webhook suite. It signs as `Signer` does, writing the same headers, with a secret of the provider's
+  form that is not `WebhookSecret`: the kit cannot make a secret in a provider's form, and the provider under test
+  must read what this signer signed as Invalid. A fixture that returns its `Signer` here fails the check of a
+  webhook signed with another secret, which names the kit's FR-PL-04.
+- A package that derives the webhook suite also needs its `IWebhookSigner` to sign whatever body it is given, at
+  whatever time: the stub's malformed body, an empty body and other bodies that are no event, and times a second
+  beyond the declared tolerance, before and after the clock. Its `Sign` must write a header under its
+  `SignatureHeaderName`, in any case, the one the kit leaves out to send a webhook with no signature header; a
+  signer that writes none fails that check, which names the kit's FR-PL-04. And `ProviderCapabilities.WebhookTolerance`
+  must be exactly what the package takes, a whole number of seconds where the signer writes its time in seconds:
+  the kit signs at that distance from `now` and expects an event, and one second further and expects Invalid.
 
 ## [0.4.0] - 2026-12-15
 

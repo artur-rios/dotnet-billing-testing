@@ -268,5 +268,68 @@ public enum ProviderBreaks
     ForgesPricesWithNoAmountList,
 
     /// <summary>Answers prices with two amounts in the same currency, forged (core BR-42).</summary>
-    ForgesTwoAmountsInOneCurrency
+    ForgesTwoAmountsInOneCurrency,
+
+    /// <summary>
+    /// Takes any signature written in its form, within the tolerance, without checking it against its secret (core
+    /// BR-08).
+    /// </summary>
+    VerifiesNoSignature,
+
+    /// <summary>Reads a webhook that carries no signature header, as if it were signed (core BR-08).</summary>
+    ReadsUnsignedWebhooks,
+
+    /// <summary>Takes a signature however long before <c>now</c> it was made (core BR-08).</summary>
+    TakesOldSignatures,
+
+    /// <summary>Takes a signature however long after <c>now</c> it was made (core BR-08).</summary>
+    TakesSignaturesFromTheFuture,
+
+    /// <summary>Refuses a signature made exactly its tolerance from <c>now</c>, either way (core BR-08).</summary>
+    RefusesASignatureAtTheTolerance,
+
+    /// <summary>Refuses every signature made after <c>now</c>, within its tolerance or not (core BR-08).</summary>
+    RefusesSignaturesFromTheFuture,
+
+    /// <summary>
+    /// Checks a signature's time against a clock of its own, stopped at the kit's start time, not against the
+    /// <c>now</c> it is passed (core BR-08).
+    /// </summary>
+    ReadsItsOwnClock,
+
+    /// <summary>Reads an authentic event about a one-off purchase Unreadable (core BR-08).</summary>
+    ReadsNoPurchaseEvent,
+
+    /// <summary>Finds its signature header only under the exact name its API writes (core BR-09).</summary>
+    MatchesHeaderNamesExactly,
+
+    /// <summary>
+    /// Finds its signature header under the name its API writes, all in lower case or all in upper case, and in no
+    /// other case (core BR-09).
+    /// </summary>
+    MissesMixedCaseHeaderNames,
+
+    /// <summary>
+    /// Reads an event without its subscription when its signature header arrives under another case than its API
+    /// writes (core BR-09).
+    /// </summary>
+    DropsTheSubscriptionUnderRecasedHeaders,
+
+    /// <summary>Reads an authentic body it cannot parse Invalid (core BR-10).</summary>
+    ReadsMalformedBodiesInvalid,
+
+    /// <summary>Reads an authentic body it cannot parse as an event about nothing (core BR-10).</summary>
+    ReadsMalformedBodiesAsEvents,
+
+    /// <summary>Answers no reading at all, a null, to an empty body (core BR-10).</summary>
+    AnswersNoReadingToAnEmptyBody,
+
+    /// <summary>Throws on an authentic body it cannot parse (core BR-01).</summary>
+    ThrowsOnMalformedBodies,
+
+    /// <summary>Throws when a webhook carries no signature header (core BR-01).</summary>
+    ThrowsOnAMissingSignatureHeader,
+
+    /// <summary>Throws when its signature header holds something that is not a signature (core BR-01).</summary>
+    ThrowsOnAnUnreadableSignature
 }

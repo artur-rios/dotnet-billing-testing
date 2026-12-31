@@ -60,4 +60,27 @@ public interface IBillingProviderStub
     /// <param name="subscriptionEvent">The event, in neutral terms.</param>
     /// <returns>The raw body, as the provider sends it.</returns>
     string SubscriptionEventBody(StubSubscriptionEvent subscriptionEvent);
+
+    /// <summary>Builds the body the provider sends for an event about a one-off purchase, unsigned.</summary>
+    /// <remarks>
+    /// The kit signs the body with the fixture's <see cref="IWebhookSigner"/> and hands it to the provider under
+    /// test's <see cref="IBillingProvider.ReadWebhook"/>, which must read it as an event: building it is not a call,
+    /// and records none.
+    /// </remarks>
+    /// <param name="purchaseEvent">The event, in neutral terms.</param>
+    /// <returns>The raw body, as the provider sends it.</returns>
+    string PurchaseEventBody(StubPurchaseEvent purchaseEvent);
+
+    /// <summary>
+    /// Builds a body the provider would never send, unsigned: one its package cannot read as an event, because it is
+    /// not in the provider's wire format or lacks what every event of the provider carries.
+    /// </summary>
+    /// <remarks>
+    /// The kit signs the body with the fixture's <see cref="IWebhookSigner"/>, which must therefore sign a body that
+    /// is no event, and hands it to the provider under test's <see cref="IBillingProvider.ReadWebhook"/>, which must
+    /// read it Unreadable: authentic, and not an event the contract knows. Building it is not a call, and records
+    /// none.
+    /// </remarks>
+    /// <returns>The raw body.</returns>
+    string MalformedEventBody();
 }

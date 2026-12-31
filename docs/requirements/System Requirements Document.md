@@ -379,11 +379,11 @@ The names below are the kit's public .NET API; the namespace is `ArturRios.Billi
 
 | Member | Description | Requirement |
 | --- | --- | --- |
-| `IBillingProviderFixture` | `Register(services, read, prefix, proofOptions)`; `Settings(prefix, catalog)`; `WebhookSecret`; `Stub`; `Signer`; `Capabilities`. Has a parameterless constructor. | FR-PL-02, FR-PL-08 |
-| `IBillingProviderStub` | `Answer(operation, StubAnswer)`; `Calls`; builders for neutral subscription, purchase and malformed event bodies. | FR-PL-03 |
+| `IBillingProviderFixture` | `Register(services, read, prefix, proofOptions)`; `Settings(prefix, catalog)`; `WebhookSecret`; `Stub`; `Signer`; `SignerWithAnotherSecret`, which signs as `Signer` does with a secret of the provider's form that is not `WebhookSecret` (FR-WH-02); `Capabilities`. Has a parameterless constructor. | FR-PL-02, FR-PL-08 |
+| `IBillingProviderStub` | `Answer(operation, StubAnswer)`; `Calls`; builders for neutral subscription, purchase and malformed event bodies: `SubscriptionEventBody(StubSubscriptionEvent)`, `PurchaseEventBody(StubPurchaseEvent)` and `MalformedEventBody()`. | FR-PL-03 |
 | `IWebhookSigner` | `Sign(body, at)` returning the signature headers; `SignatureHeaderName`. | FR-PL-04 |
 | `ProviderCapabilities` | The capability declaration record, with `Validate()`. | FR-PL-05, FR-PL-06 |
-| `StubAnswer`, `StubCall`, `ProviderOperations`, `StubSubscriptionEvent` | The neutral programming vocabulary. | FR-PL-03 |
+| `StubAnswer`, `StubCall`, `ProviderOperations`, `StubSubscriptionEvent`, `StubPurchaseEvent` | The neutral programming vocabulary. | FR-PL-03 |
 | `ConformanceCatalog` | The catalog codes. | FR-PL-08 |
 | `IPaymentGatewayFixture` | `Register(services, read, prefix)`; `Settings(prefix)`; `Credentials`; `NotificationSecret`; `Stub`; `Signer`; `Capabilities`. Has a parameterless constructor. | FR-GP-02 |
 | `IPaymentGatewayStub` | `Answer(GatewayOperations, GatewayStubAnswer)`; `SetIssuerCountry(token, country)`; `Calls`; builders for a notification body of a given kind. | FR-GP-03, FR-GP-04 |

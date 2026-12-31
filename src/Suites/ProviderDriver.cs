@@ -31,7 +31,8 @@ internal sealed record ProviderAnswer(BillingOutcomes Outcome, object? Value, st
 /// Drives the provider under test for one check: calls each operation with ids, keys and references unique to the
 /// check, programs the stub just before each call, and turns each answer into a <see cref="ProviderAnswer"/>, failing
 /// the check, under core BR-01 and naming the operation, when the provider throws. It also sends the provider the
-/// kit's events: bodies the stub builds, signed by the fixture's signer and read at the check's time.
+/// kit's webhooks: bodies the stub builds, or the check gives, signed by the fixture's signer and read at the check's
+/// time.
 /// </summary>
 internal sealed class ProviderDriver
 {
@@ -92,6 +93,7 @@ internal sealed class ProviderDriver
         WebhookReading.Unreadable => "Unreadable",
         WebhookReading.Event { BillingEvent.Subscription: { } subscription } =>
             $"a subscription in the state {subscription.State} with the raw status '{subscription.RawStatus}'",
+        WebhookReading.Event { BillingEvent.Purchase: not null } => "an event about a purchase",
         WebhookReading.Event => "an event about no subscription",
         _ => "no reading"
     };
@@ -125,6 +127,20 @@ internal sealed class ProviderDriver
         };
 
     /// <summary>
+    /// The status of an event whose check is not about the status: a declared one whose state is Active, else the
+    /// first that is not Canceled, else the first the declaration lists, else one of the kit's own.
+    /// </summary>
+    public string TypicalStatus() => _check.Capabilities.SubscriptionStatuses
+        .OrderBy(status => status.State switch
+        {
+            SubscriptionStates.Active => 0,
+            SubscriptionStates.Canceled => 2,
+            _ => 1
+        })
+        .Select(status => status.RawStatus)
+        .FirstOrDefault() ?? Next("status");
+
+    /// <summary>
     /// Has the stub build the body of <paramref name="sent"/>, signs it with the fixture's signer at <see cref="Now"/>
     /// and reads it with the provider at that time.
     /// </summary>
@@ -133,9 +149,31 @@ internal sealed class ProviderDriver
     public WebhookReading ReadSigned(StubSubscriptionEvent sent, string circumstance) =>
         ReadSigned(Stub.SubscriptionEventBody(sent), circumstance);
 
-    /// <summary>Signs a body with the fixture's signer at <see cref="Now"/> and reads it with the provider at that time.</summary>
-    public WebhookReading ReadSigned(string body, string circumstance) =>
-        Read(_check.Signer.Sign(body, Now), body, Now, circumstance);
+    /// <summary>
+    /// The purchase event the kit asks the stub to build: about a one-off purchase of the catalog product, with an
+    /// event id and a purchase id made for it, happening at <see cref="Now"/>.
+    /// </summary>
+    public StubPurchaseEvent PurchaseEvent() =>
+        new(Next("event"), Next("purchase"), _check.Catalog.ProductCode, Now);
+
+    /// <summary>
+    /// Has the stub build the body of <paramref name="sent"/>, signs it with the fixture's signer at <see cref="Now"/>
+    /// and reads it with the provider at that time.
+    /// </summary>
+    /// <param name="sent">The event to send.</param>
+    /// <param name="circumstance">What is read, as a failure words it: "for a signed purchase event".</param>
+    public WebhookReading ReadSigned(StubPurchaseEvent sent, string circumstance) =>
+        ReadSigned(Stub.PurchaseEventBody(sent), circumstance);
+
+    /// <summary>
+    /// Signs a body with the fixture's signer at <paramref name="signedAt"/> or, when none is given, at
+    /// <see cref="Now"/>, and reads it with the provider at <see cref="Now"/>.
+    /// </summary>
+    /// <param name="body">The raw body to sign and send.</param>
+    /// <param name="circumstance">What is read, as a failure words it: "for a signed subscription event".</param>
+    /// <param name="signedAt">The time the signer is given, when it is not the time the provider is told it is.</param>
+    public WebhookReading ReadSigned(string body, string circumstance, DateTimeOffset? signedAt = null) =>
+        Read(_check.Signer.Sign(body, signedAt ?? Now), body, Now, circumstance);
 
     /// <summary>
     /// Reads a webhook with the provider. It fails the check under core BR-01, naming <c>ReadWebhook</c>, when the

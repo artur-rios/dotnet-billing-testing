@@ -84,6 +84,9 @@ public class ProviderDriverTests
             "a subscription in the state PastDue with the raw status 'past_due'"),
         (new WebhookReading.Event(new BillingProviderEvent("evt_2", "invoice.paid", ConformanceSuite<FakeFixture>.KitNow)),
             "an event about no subscription"),
+        (new WebhookReading.Event(new BillingProviderEvent("evt_3", "purchase.completed", ConformanceSuite<FakeFixture>.KitNow,
+                purchase: new ProviderPurchase { Id = "pur_secret_id", Quantity = 1, Amount = 4990, CurrencyCode = "BRL" })),
+            "an event about a purchase"),
         (null, "no reading")
     ];
 
@@ -145,11 +148,117 @@ public class ProviderDriverTests
         }, read.Subscription);
     }
 
+    [Fact]
+    public async Task GivenACheck_WhenTheDriverMakesAPurchaseEvent_ThenItIsAboutTheCatalogProductAtTheChecksTime()
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var driver = new ProviderDriver(Check(new FakeFixture(), services));
+
+        // When
+        var sent = driver.PurchaseEvent();
+
+        // Then: with ids of its own
+        Assert.Equal(new StubPurchaseEvent("kit_event_abcdef12_1", "kit_purchase_abcdef12_2", "kit-product",
+            ConformanceSuite<FakeFixture>.KitNow), sent);
+    }
+
+    [Theory]
+    [InlineData("kit-plan:price_month:price_year,kit-product:price_once", "kit-product")]
+    [InlineData("kit-plan:price_month:price_year", null)]
+    public async Task GivenAPurchaseEventTheStubBuilds_WhenTheDriverSignsAndReadsIt_ThenTheProviderReadsThePurchase(
+        string plans, string? productCode)
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var driver = new ProviderDriver(Check(new FakeFixture(), services, plans));
+        var sent = driver.PurchaseEvent();
+
+        // When
+        var reading = driver.ReadSigned(sent, "for a signed purchase event");
+
+        // Then: about the product its price maps to, and no subscription
+        var read = Assert.IsType<WebhookReading.Event>(reading).BillingEvent;
+        Assert.Equal((sent.EventId, "purchase.completed", sent.OccurredAt), (read.EventId, read.EventType, read.OccurredAt));
+        Assert.Null(read.Subscription);
+        Assert.Equal(new ProviderPurchase
+        {
+            Id = sent.PurchaseId,
+            ProductCode = productCode,
+            Quantity = 1,
+            Amount = 4990,
+            CurrencyCode = "BRL"
+        }, read.Purchase);
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(-300, true)]
+    [InlineData(300, true)]
+    [InlineData(-301, false)]
+    [InlineData(301, false)]
+    public async Task GivenABodySignedAtAnotherTimeThanNow_WhenTheDriverReadsItAtNow_ThenTheFakeProviderTakesItWithinFiveMinutes(
+        int secondsFromNow, bool authentic)
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var driver = new ProviderDriver(Check(new FakeFixture(), services));
+
+        // When
+        var read = driver.ReadSigned(EventBody, "for a body signed at another time", driver.Now.AddSeconds(secondsFromNow));
+
+        // Then
+        Assert.Equal(authentic, read is WebhookReading.Event);
+        Assert.Equal(!authentic, read is WebhookReading.Invalid);
+    }
+
+    [Theory]
+    [InlineData("Fake-Signature")]
+    [InlineData("fake-signature")]
+    [InlineData("FAKE-SIGNATURE")]
+    [InlineData("fAkE-sIgNaTuRe")]
+    public async Task GivenTheSignatureHeaderUnderAnyCaseOfItsName_WhenTheDriverReadsTheWebhook_ThenTheFakeProviderFindsIt(
+        string name)
+    {
+        // Given: a dictionary that matches names exactly, as a host may pass one
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var fixture = new FakeFixture();
+        var driver = new ProviderDriver(Check(fixture, services));
+        var headers = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [name] = fixture.Signer.Sign(EventBody, driver.Now)[FakeSigner.HeaderName]
+        };
+
+        // When
+        var read = driver.Read(headers, EventBody, driver.Now, "for a header under another case");
+
+        // Then
+        Assert.IsType<WebhookReading.Event>(read);
+    }
+
+    [Fact]
+    public async Task GivenTheStubsMalformedBody_WhenTheDriverSignsAndReadsIt_ThenTheFakeProviderReadsItUnreadable()
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var fixture = new FakeFixture();
+        var driver = new ProviderDriver(Check(fixture, services));
+
+        // When
+        var read = driver.ReadSigned(fixture.Stub.MalformedEventBody(), "for the stub's malformed body");
+
+        // Then
+        Assert.IsType<WebhookReading.Unreadable>(read);
+        Assert.Empty(fixture.Stub.Calls);
+    }
+
     public static TheoryData<string, string> BodiesThatAreNoEvent => new()
     {
         { "a body that is not what the fake provider sends", "not json" },
         { "an event with no id", "{\"Type\":\"subscription.updated\",\"Created\":1}" },
         { "an event with no type", "{\"Id\":\"evt_1\",\"Created\":1}" },
+        { "an event whose purchase has no id", "{\"Id\":\"evt_1\",\"Type\":\"purchase.completed\",\"Created\":1,\"Purchase\":{\"Price\":\"price_once\",\"Quantity\":1,\"Amount\":4990,\"Currency\":\"BRL\"}}" },
+        { "an event about a subscription and a purchase", "{\"Id\":\"evt_1\",\"Type\":\"purchase.completed\",\"Created\":1,\"Subscription\":{\"Id\":\"sub_1\",\"Status\":\"active\",\"Price\":\"price_month\",\"Quantity\":1},\"Purchase\":{\"Id\":\"pur_1\",\"Price\":\"price_once\",\"Quantity\":1,\"Amount\":4990,\"Currency\":\"BRL\"}}" },
         { "an event whose subscription has no id", "{\"Id\":\"evt_1\",\"Type\":\"subscription.updated\",\"Created\":1,\"Subscription\":{\"Status\":\"active\",\"Price\":\"price_month\",\"Quantity\":1}}" }
     };
 

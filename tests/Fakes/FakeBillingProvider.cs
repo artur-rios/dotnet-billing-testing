@@ -14,9 +14,11 @@ namespace ArturRios.Billing.Testing.Tests.Fakes;
 /// subscription has one of the four statuses the fake's API documents, <c>trialing</c>, <c>active</c>,
 /// <c>past_due</c> and <c>canceled</c>: it is answered Canceled only for the last, a plan change to an unmapped plan
 /// code and a quantity change below one are refused before any call, and a cancellation is sent with its timing. An
-/// event is read only when <see cref="FakeSigner"/> signed it, under the provider's webhook secret, within five
-/// minutes of <c>now</c>: its subscription keeps its raw status, has no plan code when its price is not in the plan
-/// map, and is set to cancel when the event says when. The portal opens at an absolute address, and the prices are
+/// event is read only when <see cref="FakeSigner"/> signed it, under the provider's webhook secret, within its
+/// tolerance of the <c>now</c> it is passed, five minutes unless it is given another, its signature header found
+/// under any case of its name: its subscription keeps its raw status, has no plan code when its price is not in the
+/// plan map, and is set to cancel when the event says when; a one-off purchase has the product its price maps to; and
+/// an authentic body that is no event of the fake's is Unreadable. The portal opens at an absolute address, and the prices are
 /// the ones the stub lists that the plan map holds, each under its code and cycle with every amount the stub gives;
 /// a price the map does not hold is left out. Given a <see cref="ProviderBreaks"/>, it breaks exactly that rule.
 /// When given an API client, reading prices also calls it, as a provider whose requests go over HTTP does.
@@ -30,16 +32,21 @@ public sealed class FakeBillingProvider(
     ProviderBreaks breaks = ProviderBreaks.Nothing,
     CouponMap? coupons = null,
     IReadOnlyCollection<CheckoutStyles>? styles = null,
-    string? webhookSecret = null) : IBillingProvider
+    string? webhookSecret = null,
+    TimeSpan? webhookTolerance = null) : IBillingProvider
 {
-    /// <summary>How far from <c>now</c> the fake provider's signature may be, either way.</summary>
+    /// <summary>How far from <c>now</c> the fake provider's signature may be, either way, unless it is told otherwise.</summary>
     public static readonly TimeSpan WebhookTolerance = TimeSpan.FromMinutes(5);
+
+    /// <summary>The time a provider that reads a clock of its own takes for <c>now</c>: the kit's start time.</summary>
+    public static readonly DateTimeOffset OwnClock = new(2026, 1, 15, 12, 0, 0, TimeSpan.Zero);
 
     /// <summary>The expiry of every checkout the fake cannot cancel, when the stub reports none.</summary>
     public static readonly DateTimeOffset CheckoutExpiry = new(2026, 1, 16, 12, 0, 0, TimeSpan.Zero);
 
     private readonly CouponMap _coupons = coupons ?? CouponMap.Empty;
     private readonly IReadOnlyCollection<CheckoutStyles> _styles = styles ?? [CheckoutStyles.Hosted];
+    private readonly TimeSpan _tolerance = webhookTolerance ?? WebhookTolerance;
 
     public string Name => name;
 
@@ -194,41 +201,108 @@ public sealed class FakeBillingProvider(
 
     public WebhookReading ReadWebhook(IReadOnlyDictionary<string, string> headers, string body, DateTimeOffset now)
     {
-        if (!Authentic(headers, body, now))
+        if (breaks == ProviderBreaks.AnswersNoReadingToAnEmptyBody && body.Length == 0)
+        {
+            return null!;
+        }
+
+        if (!Authentic(headers, body, breaks == ProviderBreaks.ReadsItsOwnClock ? OwnClock : now, out var headerName))
         {
             return WebhookReading.Invalid.Instance;
         }
 
         try
         {
-            return JsonSerializer.Deserialize<FakeEvent>(body) is { Id: not null, Type: not null } sent
-                ? new WebhookReading.Event(new BillingProviderEvent(sent.Id, sent.Type,
-                    DateTimeOffset.FromUnixTimeSeconds(sent.Created),
-                    sent.Subscription is null || breaks == ProviderBreaks.DropsTheSubscriptionOfAnEvent
-                        ? null
-                        : Subscription(sent.Subscription)))
-                : WebhookReading.Unreadable.Instance;
+            if (JsonSerializer.Deserialize<FakeEvent>(body) is not { Id: not null, Type: not null } sent ||
+                (sent.Purchase is not null && breaks == ProviderBreaks.ReadsNoPurchaseEvent))
+            {
+                return Unparsed(now);
+            }
+
+            var dropsTheSubscription = breaks == ProviderBreaks.DropsTheSubscriptionOfAnEvent ||
+                                       (breaks == ProviderBreaks.DropsTheSubscriptionUnderRecasedHeaders &&
+                                        headerName != FakeSigner.HeaderName);
+            return new WebhookReading.Event(new BillingProviderEvent(sent.Id, sent.Type,
+                DateTimeOffset.FromUnixTimeSeconds(sent.Created),
+                sent.Subscription is null || dropsTheSubscription ? null : Subscription(sent.Subscription),
+                sent.Purchase is null ? null : Purchase(sent.Purchase)));
         }
-        catch (Exception unreadable) when (unreadable is JsonException or ArgumentException)
+        catch (Exception unreadable) when (unreadable is JsonException or ArgumentException &&
+                                           breaks != ProviderBreaks.ThrowsOnMalformedBodies)
         {
-            // A body that is not the fake provider's JSON, or a subscription without what the contract requires of one.
-            return WebhookReading.Unreadable.Instance;
+            // A body that is not the fake provider's JSON, or a subscription or a purchase without what the contract
+            // requires of one.
+            return Unparsed(now);
         }
     }
 
-    // A request the fake provider signed, under this provider's secret, within the tolerance of now (core BR-08).
-    private bool Authentic(IReadOnlyDictionary<string, string> headers, string body, DateTimeOffset now)
+    // What an authentic body that is no event of the fake provider's reads as: Unreadable (core BR-10).
+    private WebhookReading Unparsed(DateTimeOffset now) => breaks switch
     {
-        if (webhookSecret is null || !headers.TryGetValue(FakeSigner.HeaderName, out var header) ||
+        ProviderBreaks.ReadsMalformedBodiesInvalid => WebhookReading.Invalid.Instance,
+        ProviderBreaks.ReadsMalformedBodiesAsEvents =>
+            new WebhookReading.Event(new BillingProviderEvent("evt_unparsed", "unparsed", now)),
+        _ => WebhookReading.Unreadable.Instance
+    };
+
+    // A request the fake provider signed, under this provider's secret, within the tolerance of now (core BR-08). Its
+    // signature header is found under any case of its name (core BR-09), and a header that is missing, or holds
+    // something else than a signature, is not authentic: nothing throws.
+    private bool Authentic(IReadOnlyDictionary<string, string> headers, string body, DateTimeOffset now,
+        out string? headerName)
+    {
+        (headerName, var header) = headers
+            .Where(sent => breaks switch
+            {
+                ProviderBreaks.MatchesHeaderNamesExactly => sent.Key == FakeSigner.HeaderName,
+                ProviderBreaks.MissesMixedCaseHeaderNames => sent.Key is FakeSigner.HeaderName or "fake-signature"
+                    or "FAKE-SIGNATURE",
+                _ => string.Equals(sent.Key, FakeSigner.HeaderName, StringComparison.OrdinalIgnoreCase)
+            })
+            .Select(sent => ((string?)sent.Key, (string?)sent.Value))
+            .FirstOrDefault();
+        if (header is null)
+        {
+            return breaks switch
+            {
+                ProviderBreaks.ThrowsOnAMissingSignatureHeader =>
+                    throw new KeyNotFoundException("The fake provider found no signature header."),
+                ProviderBreaks.ReadsUnsignedWebhooks => true,
+                _ => false
+            };
+        }
+
+        if (webhookSecret is null ||
             header.Split(',') is not [['t', '=', .. var time], ['v', '1', '=', .. var signature]] ||
             !long.TryParse(time, NumberStyles.None, CultureInfo.InvariantCulture, out var timestamp))
         {
-            return false;
+            return breaks == ProviderBreaks.ThrowsOnAnUnreadableSignature
+                ? throw new FormatException("The fake provider could not read its signature header.")
+                : false;
         }
 
-        return WebhookClock.IsWithin(DateTimeOffset.FromUnixTimeSeconds(timestamp), now, WebhookTolerance) &&
-               SignatureComparison.FixedTimeEqualsHex(FakeSigner.Signature(webhookSecret, timestamp, body), signature);
+        var signedAt = DateTimeOffset.FromUnixTimeSeconds(timestamp);
+        var within = breaks switch
+        {
+            ProviderBreaks.TakesOldSignatures => signedAt - now <= _tolerance,
+            ProviderBreaks.TakesSignaturesFromTheFuture => now - signedAt <= _tolerance,
+            ProviderBreaks.RefusesASignatureAtTheTolerance => (now - signedAt).Duration() < _tolerance,
+            ProviderBreaks.RefusesSignaturesFromTheFuture => signedAt <= now && now - signedAt <= _tolerance,
+            _ => WebhookClock.IsWithin(signedAt, now, _tolerance)
+        };
+        return within && (breaks == ProviderBreaks.VerifiesNoSignature || SignatureComparison.FixedTimeEqualsHex(
+            FakeSigner.Signature(webhookSecret, timestamp, body), signature));
     }
+
+    // A one-off purchase as an event carries it: the product its price maps to or none, and what was paid.
+    private ProviderPurchase Purchase(FakePurchase sent) => new()
+    {
+        Id = sent.Id,
+        ProductCode = plans.Find(sent.Price) is { Cycle: null } product ? product.Code : null,
+        Quantity = sent.Quantity,
+        Amount = sent.Amount,
+        CurrencyCode = sent.Currency
+    };
 
     // The statuses the fake's API documents for a subscription; null for any other.
     private static SubscriptionStates? DocumentedSubscription(string rawStatus) => rawStatus switch

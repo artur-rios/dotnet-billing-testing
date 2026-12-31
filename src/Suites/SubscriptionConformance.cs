@@ -143,7 +143,7 @@ public abstract class SubscriptionConformance<TFixture> : ConformanceSuite<TFixt
     {
         var kit = new ProviderDriver(check);
         var source = "a signed subscription event naming a provider id that is not in the plan map";
-        var read = kit.ReadSigned(kit.SubscriptionEvent(Typical(kit, check)) with { PlanCode = null, Cycle = null },
+        var read = kit.ReadSigned(kit.SubscriptionEvent(kit.TypicalStatus()) with { PlanCode = null, Cycle = null },
             $"for {source}");
         if (Subscription(read) is not { PlanCode: null })
         {
@@ -164,7 +164,7 @@ public abstract class SubscriptionConformance<TFixture> : ConformanceSuite<TFixt
     public Task AScheduledCancellationIsReportedWithItsTime() => CheckAsync(check =>
     {
         var kit = new ProviderDriver(check);
-        var status = Typical(kit, check);
+        var status = kit.TypicalStatus();
         var cancelsAt = kit.Now + CancelsIn;
         var source = $"a signed event of a subscription (the status '{status}') scheduled to cancel then";
         var read = kit.ReadSigned(kit.SubscriptionEvent(status) with { CancelsAt = cancelsAt }, $"for {source}");
@@ -278,18 +278,6 @@ public abstract class SubscriptionConformance<TFixture> : ConformanceSuite<TFixt
                 $"the stub received {string.Join(", ", calls.Select(call => call.Operation))}");
         }
     }
-
-    // The status of an event whose check is not about the status: a declared one whose state is Active, else the first
-    // that is not Canceled, else the first the declaration lists, else one of the kit's own.
-    private static string Typical(ProviderDriver kit, CheckContext check) => check.Capabilities.SubscriptionStatuses
-        .OrderBy(status => status.State switch
-        {
-            SubscriptionStates.Active => 0,
-            SubscriptionStates.Canceled => 2,
-            _ => 1
-        })
-        .Select(status => status.RawStatus)
-        .FirstOrDefault() ?? kit.Next("status");
 
     private static ProviderSubscription? Subscription(WebhookReading reading) =>
         (reading as WebhookReading.Event)?.BillingEvent.Subscription;
