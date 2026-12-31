@@ -79,7 +79,9 @@ internal sealed class CheckLifecycle
         services.GetService<T>() ?? throw Failure(registrationRule,
             $"the fixture to register an {typeof(T).Name}", "it registered none");
 
-    public async Task RunAsync(Func<Task> check)
+    // Runs a check's body. A request sent around the stub fails the check whatever the body concluded; the audit, when
+    // there is one, is held only once the body has passed, so a check's own failure is never hidden by it.
+    public async Task RunAsync(Func<Task> check, Action? audit = null)
     {
         ExceptionDispatchInfo? failure = null;
         try
@@ -99,5 +101,6 @@ internal sealed class CheckLifecycle
         }
 
         failure?.Throw();
+        audit?.Invoke();
     }
 }

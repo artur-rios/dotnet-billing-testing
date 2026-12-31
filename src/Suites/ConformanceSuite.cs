@@ -5,8 +5,9 @@ namespace ArturRios.Billing.Testing;
 /// <summary>
 /// The base of every generic conformance suite. Each check runs through
 /// <see cref="CheckAsync(Func{CheckContext, Task})"/>, which validates the
-/// fixture's capability declaration, builds the provider under test afresh through the fixture, and fails the check
-/// when the provider sends a request around the stub.
+/// fixture's capability declaration, builds the provider under test afresh through the fixture, captures what it
+/// logs, and fails the check when the provider sends a request around the stub or, once the check's body has
+/// passed, when a log line carries an id, a reference, a key, a secret or a body the kit used.
 /// </summary>
 /// <typeparam name="TFixture">The provider's fixture, created afresh for every check.</typeparam>
 /// <remarks>
@@ -27,9 +28,22 @@ public abstract class ConformanceSuite<TFixture> where TFixture : IBillingProvid
     /// <param name="check">The check's body, which asserts the rule it names.</param>
     /// <returns>A task that completes when the check passes, and fails with the check's failure otherwise.</returns>
     /// <remarks>
+    /// <para>
     /// The check fails, before the provider is built, when the capability declaration is invalid; when the fixture
     /// registers no provider or its registration throws; and, whatever the body concluded, when the provider sent a
     /// request through an <see cref="IHttpClientFactory"/> client that does not reach the stub.
+    /// </para>
+    /// <para>
+    /// A check whose body passed is then held to the contract's prohibition on logging ids and secrets (the kit's
+    /// BR-16): it fails when a line in <see cref="CheckContext.Logs"/>, read whole (its message, its arguments, its
+    /// scopes and its exception), carries one of the check's <see cref="CheckContext.Sentinels"/>, which every
+    /// customer, subscription and checkout id, reference and key the kit gives the provider is; the fixture's
+    /// <see cref="IBillingProviderFixture.WebhookSecret"/>; the value of a setting of the fixture's whose name says
+    /// it holds a key, a secret, a token or a password; or a webhook body the kit sent. A secret of the fixture's,
+    /// or a body, shorter than eight characters is not looked for. The failure names the line's level and logger,
+    /// the operation the kit was calling when it was written, the kind of value and the part of the line that
+    /// carries it, and never shows the value. A check whose body failed keeps its own failure.
+    /// </para>
     /// </remarks>
     protected Task CheckAsync(Func<CheckContext, Task> check) => CheckAsync(check, ReferenceProofOptions.Default);
 
@@ -48,8 +62,14 @@ public abstract class ConformanceSuite<TFixture> where TFixture : IBillingProvid
             KitRules.Registration);
         var context = new CheckContext(fixture, CheckLifecycle.Resolve<IBillingProvider>(services, KitRules.Registration),
             lifecycle.Clock, lifecycle.Logs, lifecycle.Prefix, settings, services, proofOptions);
+        context.Audit.Watch("the fixture's webhook secret", fixture.WebhookSecret);
+        foreach (var setting in settings.Where(setting => LogAudit.NamesASecret(setting.Key))
+                     .OrderBy(setting => setting.Key, StringComparer.Ordinal))
+        {
+            context.Audit.Watch($"the value of the setting {setting.Key}", setting.Value);
+        }
 
-        await lifecycle.RunAsync(() => check(context));
+        await lifecycle.RunAsync(() => check(context), context.Audit.Verify);
     }
 
     /// <summary>Fails the check, naming the rule it enforces, what it expected and what happened.</summary>

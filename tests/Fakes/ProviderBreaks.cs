@@ -414,5 +414,82 @@ public enum ProviderBreaks
     /// Takes a proof made under the library's default label as well as one made under the label it was registered
     /// with (core BR-07).
     /// </summary>
-    TakesProofsUnderTheDefaultLabelToo
+    TakesProofsUnderTheDefaultLabelToo,
+
+    /// <summary>Logs the customer id it opens a portal for, in the line's message (kit BR-16).</summary>
+    LogsCustomerIds,
+
+    /// <summary>Logs the id of every subscription it is asked about, in the line's message (kit BR-16).</summary>
+    LogsSubscriptionIds,
+
+    /// <summary>Logs the id of every checkout it is asked about, in the line's message (kit BR-16).</summary>
+    LogsCheckoutIds,
+
+    /// <summary>Logs the reference of every checkout it opens, in the line's message (kit BR-16).</summary>
+    LogsReferences,
+
+    /// <summary>Logs every idempotency key it is given, in the line's message (kit BR-16).</summary>
+    LogsIdempotencyKeys,
+
+    /// <summary>Logs the address it calls for a subscription, with the subscription's id in its path (kit BR-16).</summary>
+    LogsRealUrls,
+
+    /// <summary>
+    /// Logs the customer id it opens a portal for as a structured value of the line, which its message does not show
+    /// (kit BR-16).
+    /// </summary>
+    LogsCustomerIdsAsStructuredValues,
+
+    /// <summary>
+    /// Logs the idempotency keys of a call as a list, one structured value of the line, which its message does not
+    /// show (kit BR-16).
+    /// </summary>
+    LogsIdempotencyKeysAsAListedValue,
+
+    /// <summary>Logs inside a scope that holds the subscription's id as a named value (kit BR-16).</summary>
+    LogsSubscriptionIdsInScopes,
+
+    /// <summary>Logs inside a scope whose message names the checkout's id (kit BR-16).</summary>
+    LogsCheckoutIdsInMessageScopes,
+
+    /// <summary>Logs an exception whose message names the reference of the checkout it opens (kit BR-16).</summary>
+    LogsReferencesInExceptions,
+
+    /// <summary>Logs an exception whose inner exception names the idempotency key it was given (kit BR-16).</summary>
+    LogsIdempotencyKeysInInnerExceptions,
+
+    /// <summary>Logs every id, reference and idempotency key a call gives it (kit BR-16).</summary>
+    LogsEveryIdReferenceAndKey,
+
+    /// <summary>Logs the webhook secret it verifies a webhook under (kit BR-16).</summary>
+    LogsItsWebhookSecret,
+
+    /// <summary>Logs the body of every webhook it is given (kit BR-16).</summary>
+    LogsWebhookBodies,
+
+    /// <summary>Logs the body of every authentic webhook it cannot read as an event (kit BR-16).</summary>
+    LogsUnreadableBodies,
+
+    /// <summary>
+    /// Logs the body of an authentic webhook it cannot read as an event only when it is shorter than the shortest one
+    /// the kit looks for, such as <c>null</c> or <c>{}</c>: no break.
+    /// </summary>
+    LogsShortUnreadableBodies,
+
+    /// <summary>Logs the id of the subscription an event it reads is about (kit BR-16).</summary>
+    LogsTheSubscriptionsOfEvents,
+
+    /// <summary>Logs the reference an event it reads reports (kit BR-16).</summary>
+    LogsTheReferencesOfEvents,
+
+    /// <summary>
+    /// Logs the customer email of a checkout, which the kit's BR-16 does not list: the kit does not look for it.
+    /// </summary>
+    LogsCustomerEmails,
+
+    /// <summary>
+    /// Logs what the contract lets a provider log: the operation, its API's answer with its error code and its status,
+    /// the plan and coupon codes, and an event's id, type and size. No break.
+    /// </summary>
+    LogsWhatIsNotForbidden
 }

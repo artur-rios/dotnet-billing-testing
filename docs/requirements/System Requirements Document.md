@@ -399,7 +399,7 @@ The names below are the kit's public .NET API; the namespace is `ArturRios.Billi
 | `ProgrammableHttpHandler` | Queued answers by method and path; timeout and network failure; request recording. | FR-HL-01 – FR-HL-03 |
 | `LogCapture` | Capturing `ILoggerProvider`. | FR-HL-04 |
 | `FixedClock` | A settable, movable `now`. | FR-HL-05 |
-| `Sentinels` | Generates the per-check sentinel values. | FR-LG-02 |
+| `Sentinels`, `Sentinel`, `SentinelKinds` | Generates the per-check sentinel values, each of a kind: a customer, subscription or checkout id, a reference, a key or a secret. `CheckContext.Sentinels` holds a check's. | FR-LG-02 |
 
 ---
 

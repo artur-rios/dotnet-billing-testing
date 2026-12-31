@@ -53,6 +53,7 @@ public sealed class FakeBillingProvider(
     private readonly IReadOnlyCollection<CheckoutStyles> _styles = styles ?? [CheckoutStyles.Hosted];
     private readonly TimeSpan _tolerance = webhookTolerance ?? WebhookTolerance;
     private readonly ReferenceProofOptions _proofOptions = proofOptions ?? ReferenceProofOptions.Default;
+    private readonly LogLeaks _leaks = new(logger, breaks, webhookSecret);
 
     public string Name => name;
 
@@ -60,38 +61,56 @@ public sealed class FakeBillingProvider(
         or ProviderBreaks.CannotCancelAndInventsTheExpiry or ProviderBreaks.CannotCancelWhateverTheStatus;
 
     public Task<BillingResult<CheckoutSession>> CreateCheckoutAsync(CheckoutRequest request, string idempotencyKey,
-        CancellationToken cancellationToken) =>
-        Task.FromResult(ServeKeyed(stub.Checkout(Email(request), Metadata(request)), idempotencyKey,
+        CancellationToken cancellationToken)
+    {
+        _leaks.Given(reference: request.Reference, key: idempotencyKey);
+        _leaks.Opening(request);
+        return Task.FromResult(ServeKeyed(stub.Checkout(Email(request), Metadata(request)), idempotencyKey,
             _ => Session(request.Style), refusal: Refusal(request)));
+    }
 
     public Task<BillingResult<CheckoutStatus>> GetCheckoutStateAsync(string checkoutId,
-        CancellationToken cancellationToken) =>
-        Task.FromResult(Serve(new StubCall(ProviderOperations.GetCheckoutState), Status));
+        CancellationToken cancellationToken)
+    {
+        _leaks.Given(checkoutId: checkoutId);
+        return Task.FromResult(Serve(new StubCall(ProviderOperations.GetCheckoutState), Status));
+    }
 
     public Task<BillingResult<CheckoutCancellation>> CancelCheckoutAsync(string checkoutId, string idempotencyKey,
-        CancellationToken cancellationToken) =>
-        Task.FromResult(ServeKeyed(new StubCall(ProviderOperations.CancelCheckout), idempotencyKey, Cancellation,
-            sendsKey: !CannotCancel));
+        CancellationToken cancellationToken)
+    {
+        _leaks.Given(checkoutId: checkoutId, key: idempotencyKey);
+        return Task.FromResult(ServeKeyed(new StubCall(ProviderOperations.CancelCheckout), idempotencyKey,
+            Cancellation, sendsKey: !CannotCancel));
+    }
 
     public Task<BillingResult<bool>> ChangePlanAsync(string subscriptionId, string planCode, BillingCycles cycle,
-        string idempotencyKey, CancellationToken cancellationToken) =>
-        Task.FromResult(ServeKeyed(new StubCall(ProviderOperations.ChangePlan), idempotencyKey, _ => Changed(),
+        string idempotencyKey, CancellationToken cancellationToken)
+    {
+        _leaks.Given(subscriptionId: subscriptionId, key: idempotencyKey);
+        return Task.FromResult(ServeKeyed(new StubCall(ProviderOperations.ChangePlan), idempotencyKey, _ => Changed(),
             refusal: plans.IdFor(planCode, cycle) is null && breaks != ProviderBreaks.ChangesToUnmappedPlans
                 ? Refusal(BillingErrorCodes.UnknownPlan)
                 : null));
+    }
 
     public Task<BillingResult<bool>> ChangeQuantityAsync(string subscriptionId, int quantity, string idempotencyKey,
-        CancellationToken cancellationToken) =>
-        Task.FromResult(breaks == ProviderBreaks.AnswersQuantityChangesLocally
+        CancellationToken cancellationToken)
+    {
+        _leaks.Given(subscriptionId: subscriptionId, key: idempotencyKey);
+        return Task.FromResult(breaks == ProviderBreaks.AnswersQuantityChangesLocally
             ? BillingResult<bool>.Ok(true)
             : ServeKeyed(new StubCall(ProviderOperations.ChangeQuantity), idempotencyKey, _ => Changed(),
                 refusal: quantity < 1 && !(quantity == 0 && breaks == ProviderBreaks.AcceptsAQuantityOfZero)
                     ? Refusal(BillingErrorCodes.QuantityInvalid)
                     : null));
+    }
 
     public Task<BillingResult<bool>> CancelSubscriptionAsync(string subscriptionId,
-        SubscriptionCancellationTimings timing, string idempotencyKey, CancellationToken cancellationToken) =>
-        Task.FromResult((breaks, timing) switch
+        SubscriptionCancellationTimings timing, string idempotencyKey, CancellationToken cancellationToken)
+    {
+        _leaks.Given(subscriptionId: subscriptionId, key: idempotencyKey);
+        return Task.FromResult((breaks, timing) switch
         {
             (ProviderBreaks.AnswersCancellationsLocally, _) => BillingResult<bool>.Ok(true),
             (ProviderBreaks.ThrowsOnAPeriodEndCancellation, SubscriptionCancellationTimings.AtPeriodEnd) =>
@@ -106,17 +125,24 @@ public sealed class FakeBillingProvider(
                 }
             }, idempotencyKey, _ => Changed())
         });
+    }
 
     public Task<BillingResult<SubscriptionCancellationStates>> GetSubscriptionStateAsync(string subscriptionId,
-        CancellationToken cancellationToken) =>
-        Task.FromResult(Serve(new StubCall(ProviderOperations.GetSubscriptionState), Canceled));
+        CancellationToken cancellationToken)
+    {
+        _leaks.Given(subscriptionId: subscriptionId);
+        return Task.FromResult(Serve(new StubCall(ProviderOperations.GetSubscriptionState), Canceled));
+    }
 
     public Task<BillingResult<Uri>> CreatePortalSessionAsync(string customerId, string? subscriptionId,
-        CancellationToken cancellationToken) =>
-        Task.FromResult(Serve(new StubCall(ProviderOperations.CreatePortalSession),
+        CancellationToken cancellationToken)
+    {
+        _leaks.Given(customerId, subscriptionId);
+        return Task.FromResult(Serve(new StubCall(ProviderOperations.CreatePortalSession),
             _ => breaks == ProviderBreaks.AnswersARelativePortalAddress
                 ? new Uri("/session", UriKind.Relative)
                 : new Uri("https://portal.fake.invalid/session")));
+    }
 
     public async Task<BillingResult<IReadOnlyList<Price>>> GetPricesAsync(CancellationToken cancellationToken)
     {
@@ -212,6 +238,7 @@ public sealed class FakeBillingProvider(
             return null!;
         }
 
+        _leaks.Receiving(body);
         if (!Authentic(headers, body, breaks == ProviderBreaks.ReadsItsOwnClock ? OwnClock : now, out var headerName))
         {
             return WebhookReading.Invalid.Instance;
@@ -222,22 +249,25 @@ public sealed class FakeBillingProvider(
             if (JsonSerializer.Deserialize<FakeEvent>(body) is not { Id: not null, Type: not null } sent ||
                 (sent.Purchase is not null && breaks == ProviderBreaks.ReadsNoPurchaseEvent))
             {
+                _leaks.Unreadable(body);
                 return Unparsed(now);
             }
 
             var dropsTheSubscription = breaks == ProviderBreaks.DropsTheSubscriptionOfAnEvent ||
                                        (breaks == ProviderBreaks.DropsTheSubscriptionUnderRecasedHeaders &&
                                         headerName != FakeSigner.HeaderName);
-            return new WebhookReading.Event(new BillingProviderEvent(sent.Id, sent.Type,
-                DateTimeOffset.FromUnixTimeSeconds(sent.Created),
+            var read = new BillingProviderEvent(sent.Id, sent.Type, DateTimeOffset.FromUnixTimeSeconds(sent.Created),
                 sent.Subscription is null || dropsTheSubscription ? null : Subscription(sent.Subscription),
-                sent.Purchase is null ? null : Purchase(sent.Purchase)));
+                sent.Purchase is null ? null : Purchase(sent.Purchase));
+            _leaks.Read(read);
+            return new WebhookReading.Event(read);
         }
         catch (Exception unreadable) when (unreadable is JsonException or ArgumentException &&
                                            breaks != ProviderBreaks.ThrowsOnMalformedBodies)
         {
             // A body that is not the fake provider's JSON, or a subscription or a purchase without what the contract
             // requires of one.
+            _leaks.Unreadable(body);
             return Unparsed(now);
         }
     }
@@ -615,6 +645,7 @@ public sealed class FakeBillingProvider(
     {
         logger.LogDebug("Serving {Operation}", call.Operation);
         var answer = stub.Serve(call);
+        _leaks.Answered(call.Operation, answer);
         return answer.Kind switch
         {
             StubAnswerKinds.Ok or StubAnswerKinds.Status => breaks switch

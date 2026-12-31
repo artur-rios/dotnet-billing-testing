@@ -109,6 +109,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   The kit makes and checks every proof with `ArturRios.Billing`'s `ReferenceProof` and computes none itself.
 - `StubSubscriptionEvent.Reference` and `Proof`, and `StubPurchaseEvent.Reference` and `Proof`: the reference and the
   proof an event carries back from its checkout, either of them or none.
+- Logging hygiene, in every check of every provider suite (UC-09, FR-LG-01 to FR-LG-03). It is no suite to derive:
+  `ConformanceSuite<TFixture>` holds each check to it once the check's own body has passed, and a check whose body
+  failed keeps its own failure. The check fails, naming the kit's BR-16 (the contract's prohibition on logging ids
+  and secrets), when a line the provider under test logged carries a customer, subscription or checkout id, a
+  reference or an idempotency key the kit gave it, the over-long reference and key of the refusal checks included;
+  the fixture's `WebhookSecret`; the value of a setting of the fixture's whose name says it holds a key, a secret, a
+  token or a password; or a webhook body the kit sent. A line is read whole: its message, its arguments (a list or a
+  set of named values is read value by value), its scopes and its exception, with its inner exceptions and the data
+  it carries. A value is found wherever it is written, inside an address too, so a line that logs the real URL of a
+  call fails where one that logs its path template passes. The failure names the line's level and logger, the
+  operation the kit was calling when the line was written (or says the provider was being registered), the kind of
+  value and the part of the line that carries it, and never shows the value. A secret of the fixture's, or a body,
+  shorter than eight characters is not looked for (the bodies `null` and `{}` are in lines that leak nothing), and
+  neither is what the contract lets a provider log: an operation, an error code, a status, a plan, product or coupon
+  code, an event's id and type.
+- `Sentinels`, with `Sentinel` and `SentinelKinds`: the helper that makes a check's sentinel values, each
+  `kit_{kind}_{tag}_{number}` and listed in `Made` with its kind (a customer, subscription or checkout id, a
+  reference, a key or a secret). `CheckContext.Sentinels` holds the ones of the running check; a provider's own
+  tests can make theirs with `new Sentinels()`.
+- A package that derives a suite needs no new member on its stub or fixture for the logging check. Its fixture's
+  `WebhookSecret`, and the keys and secrets of its `Settings`, are sentinels of eight characters or more, as
+  `IBillingProviderFixture` now says; and its provider logs through the `ILogger` the kit's services give it, where
+  the kit's `LogCapture` is installed (a package that makes its requests through `IHttpClientFactory` removes the
+  factory's default loggers, which write each request's address).
 
 ### Upgrading from 0.4.x
 
@@ -138,6 +162,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   form that is not `WebhookSecret`: the kit cannot make a secret in a provider's form, and the provider under test
   must read what this signer signed as Invalid. A fixture that returns its `Signer` here fails the check of a
   webhook signed with another secret, which names the kit's FR-PL-04.
+- A check a package wrote itself over `ConformanceSuite<TFixture>.CheckAsync` is held to the logging check too: once
+  its body has passed, it fails, naming the kit's BR-16, when a line its provider logged carries one of
+  `CheckContext.Sentinels`, the fixture's `WebhookSecret`, or the value of a setting whose name says it holds a key,
+  a secret, a token or a password. No member was added or changed for it.
 - A package that derives the webhook suite also needs its `IWebhookSigner` to sign whatever body it is given, at
   whatever time: the stub's malformed body, an empty body and other bodies that are no event, and times a second
   beyond the declared tolerance, before and after the clock. Its `Sign` must write a header under its
