@@ -33,4 +33,20 @@ public sealed record StubSubscriptionEvent(string EventId, string SubscriptionId
     /// writes it as its provider says a subscription is set to cancel at the end of its period, which ends then.
     /// </summary>
     public DateTimeOffset? CancelsAt { get; init; }
+
+    /// <summary>
+    /// The app's reference the event carries back from the subscription's checkout; null for an event that carries
+    /// none. The stub writes it exactly as given, where its provider's event carries the checkout's metadata, under
+    /// the <see cref="ReferenceProofOptions.ReferenceField"/> of the options its fixture was registered with, and
+    /// writes no such field when it is null.
+    /// </summary>
+    public string? Reference { get; init; }
+
+    /// <summary>
+    /// The reference's proof the event carries beside <see cref="Reference"/>; null for an event that carries none.
+    /// The stub writes it exactly as given, a proof that does not verify and an empty one included, under the
+    /// <see cref="ReferenceProofOptions.ProofField"/> of the options its fixture was registered with, and writes no
+    /// such field when it is null.
+    /// </summary>
+    public string? Proof { get; init; }
 }

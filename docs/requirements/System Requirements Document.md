@@ -342,8 +342,8 @@ erDiagram
 | Field | Type | Constraints | Description |
 | --- | --- | --- | --- |
 | Operation | `IBillingProvider` operation | required | Which operation the call served. |
-| Reference | string | optional | The reference the provider sent, when the call carried one. |
-| Proof | string | optional | The reference proof the provider sent, when the call carried one. |
+| Reference | string | optional | The reference the provider sent, when the call carried one: on a `CreateCheckout` call, as the request carries it under the reference field of the `ReferenceProofOptions` the fixture was registered with. |
+| Proof | string | optional | The reference proof the provider sent, when the call carried one: on a `CreateCheckout` call, as the request carries it under the proof field of those options, unverified. |
 
 ### 4.5 Conformance Catalog Fields
 
@@ -379,11 +379,11 @@ The names below are the kit's public .NET API; the namespace is `ArturRios.Billi
 
 | Member | Description | Requirement |
 | --- | --- | --- |
-| `IBillingProviderFixture` | `Register(services, read, prefix, proofOptions)`; `Settings(prefix, catalog)`; `WebhookSecret`; `Stub`; `Signer`; `SignerWithAnotherSecret`, which signs as `Signer` does with a secret of the provider's form that is not `WebhookSecret` (FR-WH-02); `Capabilities`. Has a parameterless constructor. | FR-PL-02, FR-PL-08 |
+| `IBillingProviderFixture` | `Register(services, read, prefix, proofOptions)`, whose proof options the fixture also tells its stub, which reads a checkout's reference and proof, and writes an event's, under their field names (FR-RF-06); `Settings(prefix, catalog)`; `WebhookSecret`; `Stub`; `Signer`; `SignerWithAnotherSecret`, which signs as `Signer` does with a secret of the provider's form that is not `WebhookSecret` (FR-WH-02); `Capabilities`. Has a parameterless constructor. | FR-PL-02, FR-PL-08 |
 | `IBillingProviderStub` | `Answer(operation, StubAnswer)`; `Calls`; builders for neutral subscription, purchase and malformed event bodies: `SubscriptionEventBody(StubSubscriptionEvent)`, `PurchaseEventBody(StubPurchaseEvent)` and `MalformedEventBody()`. | FR-PL-03 |
 | `IWebhookSigner` | `Sign(body, at)` returning the signature headers; `SignatureHeaderName`. | FR-PL-04 |
 | `ProviderCapabilities` | The capability declaration record, with `Validate()`. | FR-PL-05, FR-PL-06 |
-| `StubAnswer`, `StubCall`, `ProviderOperations`, `StubSubscriptionEvent`, `StubPurchaseEvent` | The neutral programming vocabulary. | FR-PL-03 |
+| `StubAnswer`, `StubCall`, `ProviderOperations`, `StubSubscriptionEvent`, `StubPurchaseEvent` | The neutral programming vocabulary. Each event description has the `Reference` and the `Proof` the event carries back from its checkout, either of them or none. | FR-PL-03 |
 | `ConformanceCatalog` | The catalog codes. | FR-PL-08 |
 | `IPaymentGatewayFixture` | `Register(services, read, prefix)`; `Settings(prefix)`; `Credentials`; `NotificationSecret`; `Stub`; `Signer`; `Capabilities`. Has a parameterless constructor. | FR-GP-02 |
 | `IPaymentGatewayStub` | `Answer(GatewayOperations, GatewayStubAnswer)`; `SetIssuerCountry(token, country)`; `Calls`; builders for a notification body of a given kind. | FR-GP-03, FR-GP-04 |

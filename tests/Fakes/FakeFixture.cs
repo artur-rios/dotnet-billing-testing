@@ -64,10 +64,23 @@ public class FakeFixture : IBillingProviderFixture
         var plans = PlanMap.Parse(settings.Optional("PLANS"), settings.FullName("PLANS"));
         var coupons = CouponMap.Parse(settings.Optional("COUPONS"), settings.FullName("COUPONS"));
         var webhookSecret = settings.Optional("WEBHOOK_SECRET");
+        FakeStub.ProofOptions = StubProofOptions(proofOptions);
         services.AddSingleton<IBillingProvider>(provider => new FakeBillingProvider(ProviderName, FakeStub, plans,
             provider.GetRequiredService<ILogger<FakeBillingProvider>>(), ApiClient(provider), Breaks, coupons,
-            SupportedStyles, webhookSecret, AcceptedTolerance));
+            SupportedStyles, webhookSecret, AcceptedTolerance, ProviderProofOptions(proofOptions)));
     }
+
+    /// <summary>
+    /// The reference proof options the stub is told to go by: the ones the kit registers the provider with, for the
+    /// conforming fixture.
+    /// </summary>
+    protected virtual ReferenceProofOptions StubProofOptions(ReferenceProofOptions registered) => registered;
+
+    /// <summary>
+    /// The reference proof options the registered provider signs and verifies with: the ones the kit registers it
+    /// with, for the conforming fixture.
+    /// </summary>
+    protected virtual ReferenceProofOptions ProviderProofOptions(ReferenceProofOptions registered) => registered;
 
     /// <summary>How far from <c>now</c> the registered provider takes a signature: as declared, for the conforming fixture.</summary>
     protected virtual TimeSpan AcceptedTolerance => Capabilities.WebhookTolerance;

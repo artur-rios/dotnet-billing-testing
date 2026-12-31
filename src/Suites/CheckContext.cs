@@ -9,7 +9,8 @@ namespace ArturRios.Billing.Testing;
 public sealed class CheckContext
 {
     internal CheckContext(IBillingProviderFixture fixture, IBillingProvider provider, FixedClock clock, LogCapture logs,
-        string prefix, IReadOnlyDictionary<string, string> settings, IServiceProvider services)
+        string prefix, IReadOnlyDictionary<string, string> settings, IServiceProvider services,
+        ReferenceProofOptions? proofOptions = null)
     {
         Fixture = fixture;
         Provider = provider;
@@ -18,6 +19,7 @@ public sealed class CheckContext
         Prefix = prefix;
         Settings = settings;
         Services = services;
+        ProofOptions = proofOptions ?? ReferenceProofOptions.Default;
     }
 
     /// <summary>The check's fixture.</summary>
@@ -52,6 +54,9 @@ public sealed class CheckContext
 
     /// <summary>The services the provider under test was resolved from.</summary>
     public IServiceProvider Services { get; }
+
+    /// <summary>The reference proof options the fixture was registered with: the library's defaults unless the check says.</summary>
+    internal ReferenceProofOptions ProofOptions { get; }
 
     /// <summary>The running test's cancellation token, to pass to every call.</summary>
     public CancellationToken CancellationToken => TestContext.Current.CancellationToken;

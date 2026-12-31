@@ -18,7 +18,11 @@ namespace ArturRios.Billing.Testing.Tests.Fakes;
 /// tolerance of the <c>now</c> it is passed, five minutes unless it is given another, its signature header found
 /// under any case of its name: its subscription keeps its raw status, has no plan code when its price is not in the
 /// plan map, and is set to cancel when the event says when; a one-off purchase has the product its price maps to; and
-/// an authentic body that is no event of the fake's is Unreadable. The portal opens at an absolute address, and the prices are
+/// an authentic body that is no event of the fake's is Unreadable. A checkout carries its reference and the
+/// reference's proof in its metadata, made with the library under the provider's webhook secret, and an event
+/// reports the reference its metadata carries only when the library verifies the proof beside it, both with the label
+/// and under the field names of the reference proof options the provider is given, the library's defaults unless it
+/// is given others. The portal opens at an absolute address, and the prices are
 /// the ones the stub lists that the plan map holds, each under its code and cycle with every amount the stub gives;
 /// a price the map does not hold is left out. Given a <see cref="ProviderBreaks"/>, it breaks exactly that rule.
 /// When given an API client, reading prices also calls it, as a provider whose requests go over HTTP does.
@@ -33,7 +37,8 @@ public sealed class FakeBillingProvider(
     CouponMap? coupons = null,
     IReadOnlyCollection<CheckoutStyles>? styles = null,
     string? webhookSecret = null,
-    TimeSpan? webhookTolerance = null) : IBillingProvider
+    TimeSpan? webhookTolerance = null,
+    ReferenceProofOptions? proofOptions = null) : IBillingProvider
 {
     /// <summary>How far from <c>now</c> the fake provider's signature may be, either way, unless it is told otherwise.</summary>
     public static readonly TimeSpan WebhookTolerance = TimeSpan.FromMinutes(5);
@@ -47,6 +52,7 @@ public sealed class FakeBillingProvider(
     private readonly CouponMap _coupons = coupons ?? CouponMap.Empty;
     private readonly IReadOnlyCollection<CheckoutStyles> _styles = styles ?? [CheckoutStyles.Hosted];
     private readonly TimeSpan _tolerance = webhookTolerance ?? WebhookTolerance;
+    private readonly ReferenceProofOptions _proofOptions = proofOptions ?? ReferenceProofOptions.Default;
 
     public string Name => name;
 
@@ -55,8 +61,8 @@ public sealed class FakeBillingProvider(
 
     public Task<BillingResult<CheckoutSession>> CreateCheckoutAsync(CheckoutRequest request, string idempotencyKey,
         CancellationToken cancellationToken) =>
-        Task.FromResult(ServeKeyed(new StubCall(ProviderOperations.CreateCheckout) { CustomerEmail = Email(request) },
-            idempotencyKey, _ => Session(request.Style), refusal: Refusal(request)));
+        Task.FromResult(ServeKeyed(stub.Checkout(Email(request), Metadata(request)), idempotencyKey,
+            _ => Session(request.Style), refusal: Refusal(request)));
 
     public Task<BillingResult<CheckoutStatus>> GetCheckoutStateAsync(string checkoutId,
         CancellationToken cancellationToken) =>
@@ -294,15 +300,90 @@ public sealed class FakeBillingProvider(
             FakeSigner.Signature(webhookSecret, timestamp, body), signature));
     }
 
-    // A one-off purchase as an event carries it: the product its price maps to or none, and what was paid.
+    // A one-off purchase as an event carries it: the product its price maps to or none, what was paid, and the
+    // reference of its checkout when the proof beside it verifies.
     private ProviderPurchase Purchase(FakePurchase sent) => new()
     {
         Id = sent.Id,
         ProductCode = plans.Find(sent.Price) is { Cycle: null } product ? product.Code : null,
         Quantity = sent.Quantity,
         Amount = sent.Amount,
-        CurrencyCode = sent.Currency
+        CurrencyCode = sent.Currency,
+        Reference = breaks == ProviderBreaks.ReportsNoPurchaseReference ? null : Reference(sent.Metadata)
     };
+
+    // What a checkout carries for its events to bring back: the reference and its proof, made by the library under
+    // the secret the provider reads its webhooks with (core BR-05), with the label and under the field names of the
+    // options the provider was given (core BR-07). A provider with no webhook secret has nothing to prove with.
+    private IReadOnlyDictionary<string, string> Metadata(CheckoutRequest request)
+    {
+        if (webhookSecret is null || string.IsNullOrEmpty(request.Reference))
+        {
+            return new Dictionary<string, string>();
+        }
+
+        var options = breaks == ProviderBreaks.SignsWithTheDefaultProofOptions
+            ? ReferenceProofOptions.Default
+            : _proofOptions;
+        var unproven = new Dictionary<string, string> { [options.ReferenceField] = request.Reference };
+        return breaks switch
+        {
+            ProviderBreaks.SendsNoReference => new Dictionary<string, string>(),
+            ProviderBreaks.SendsTheReferenceWithoutAProof => unproven,
+            ProviderBreaks.ProvesNoPurchaseCheckout when request.Kind == CheckoutKinds.Purchase => unproven,
+            ProviderBreaks.ProvesNoEmbeddedCheckout when request.Style == CheckoutStyles.Embedded => unproven,
+            ProviderBreaks.SendsAnotherReference =>
+                ReferenceProof.Fields($"{request.Reference}-rewritten", webhookSecret, options),
+            ProviderBreaks.ProvesReferencesUnderAnotherSecret =>
+                ReferenceProof.Fields(request.Reference, $"{webhookSecret}_api", options),
+            _ => ReferenceProof.Fields(request.Reference, webhookSecret, options)
+        };
+    }
+
+    // The reference an event's metadata carries, only when the proof beside it verifies (core BR-06): the library's
+    // own check, under the provider's webhook secret, with the label and under the field names of the options the
+    // provider was given (core BR-07). Each break takes one proof the library refuses.
+    private string? Reference(IReadOnlyDictionary<string, string>? metadata)
+    {
+        var options = breaks == ProviderBreaks.VerifiesWithTheDefaultProofOptions
+            ? ReferenceProofOptions.Default
+            : _proofOptions;
+        if (webhookSecret is null || metadata is null ||
+            !metadata.TryGetValue(options.ReferenceField, out var reference) || reference.Length == 0)
+        {
+            return null;
+        }
+
+        var proof = metadata.GetValueOrDefault(options.ProofField);
+        var expected = ReferenceProof.Sign(reference, webhookSecret, options);
+        var taken = breaks switch
+        {
+            ProviderBreaks.ReportsNoReference => false,
+            ProviderBreaks.ReportsUnprovenReferences when proof is null => true,
+            ProviderBreaks.TakesAnEmptyProof when proof is "" => true,
+            ProviderBreaks.TakesAProofCutShort when proof is { Length: > 0 } =>
+                expected.StartsWith(proof, StringComparison.Ordinal),
+            ProviderBreaks.IgnoresWhatFollowsAProof when proof is not null =>
+                proof.StartsWith(expected, StringComparison.Ordinal),
+            ProviderBreaks.TakesAnyProofOfTheRightLength => proof?.Length == expected.Length,
+            ProviderBreaks.TakesAnyWellFormedProof =>
+                proof?.Length == expected.Length && proof.All(char.IsAsciiHexDigitLower),
+            ProviderBreaks.ComparesProofsIgnoringCase =>
+                string.Equals(proof, expected, StringComparison.OrdinalIgnoreCase),
+            ProviderBreaks.ThrowsOnAProofItCannotDecode when proof is not null =>
+                Convert.FromHexString(proof).AsSpan().SequenceEqual(Convert.FromHexString(expected)),
+            ProviderBreaks.TakesProofsUnderTheDefaultLabelToo when
+                ReferenceProof.Verifies(reference, proof, webhookSecret) => true,
+            _ => ReferenceProof.Verifies(reference, proof, webhookSecret, options)
+        };
+        return (taken, breaks) switch
+        {
+            (true, ProviderBreaks.NormalizesReferences) => reference.ToUpperInvariant(),
+            (true, _) => reference,
+            (false, ProviderBreaks.ReportsAPlaceholderForAnUnprovenReference) => "unverified",
+            _ => null
+        };
+    }
 
     // The statuses the fake's API documents for a subscription; null for any other.
     private static SubscriptionStates? DocumentedSubscription(string rawStatus) => rawStatus switch
@@ -347,7 +428,8 @@ public sealed class FakeBillingProvider(
             Cycle = plan?.Cycle,
             Quantity = sent.Quantity,
             CancelsAtPeriodEnd = cancelsAt is not null,
-            CancelsAt = breaks == ProviderBreaks.SetsToCancelWithoutSayingWhen ? null : cancelsAt
+            CancelsAt = breaks == ProviderBreaks.SetsToCancelWithoutSayingWhen ? null : cancelsAt,
+            Reference = Reference(sent.Metadata)
         };
     }
 

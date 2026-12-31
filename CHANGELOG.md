@@ -91,6 +91,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   about its subscription or its purchase is not this suite's to check.
 - `StubPurchaseEvent`, the neutral description of an event about a one-off purchase: its event id, purchase id and
   time, and the catalog product that was bought.
+- `ReferenceProofConformance<TFixture>`, the reference proof suite (UC-07, FR-RF-01 to FR-RF-06). A provider's test
+  project derives it once per fixture and inherits eight checks. A subscription checkout and a one-off purchase
+  checkout, in every declared style, each reach the stub with the request's reference and a proof
+  `ReferenceProof.Verifies` accepts under the fixture's webhook secret. A signed subscription event and a signed
+  purchase event each report the reference they carry with its valid proof, and none when they carry it with no
+  proof; with a malformed one (an empty proof, the valid proof cut one character short, the valid proof with one
+  character more, one of the right length that is not hexadecimal, and the valid proof in upper case); with the
+  valid proof of another reference; or with a proof made under another secret, a check each. And, registered with
+  reference proof options of the kit's own (the label `artur-rios/billing-testing/reference-proof/v1`, the fields
+  `kit_ref` and `kit_ref_proof`), the provider sends a checkout's reference and proof in those fields, the proof
+  made under that label, and reports an event's reference when its proof was made under that label and none when it
+  was made under the library's default one, a check for signing and one for verifying. A failure names the rule and
+  the operation, `CreateCheckout` or `ReadWebhook`: core BR-05 for a checkout's proof, BR-06 for an event's
+  reference, BR-07 for the options, BR-01 when a call or a reading throws, and the kit's FR-PL-08 when the
+  fixture's settings do not map the catalog plan or the catalog product. It never quotes a reference or a proof.
+  The kit makes and checks every proof with `ArturRios.Billing`'s `ReferenceProof` and computes none itself.
+- `StubSubscriptionEvent.Reference` and `Proof`, and `StubPurchaseEvent.Reference` and `Proof`: the reference and the
+  proof an event carries back from its checkout, either of them or none.
 
 ### Upgrading from 0.4.x
 
@@ -127,6 +145,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   signer that writes none fails that check, which names the kit's FR-PL-04. And `ProviderCapabilities.WebhookTolerance`
   must be exactly what the package takes, a whole number of seconds where the signer writes its time in seconds:
   the kit signs at that distance from `now` and expects an event, and one second further and expects Invalid.
+- **A stub's body builders must now write the reference and the proof.** `StubSubscriptionEvent` and
+  `StubPurchaseEvent` have two new init properties, `Reference` and `Proof`, null unless the kit sets them, so a
+  stub still compiles; but `SubscriptionEventBody` and `PurchaseEventBody` must write each one that is not null
+  exactly as given, a proof that does not verify and an empty one included, where the provider's event carries its
+  checkout's metadata back, and write no such field for one that is null. A stub that leaves them out fails every
+  check of the reference proof suite that expects a reference.
+- **A fixture must now tell its stub the reference proof options.** `IBillingProviderFixture.Register` already
+  receives `proofOptions`; the kit now also passes options that are not `ReferenceProofOptions.Default`, and the
+  fixture hands them to its stub as well as to its provider. The stub reads a checkout's reference and proof from
+  the request under their `ReferenceField` and `ProofField`, to report in `StubCall.Reference` and `StubCall.Proof`
+  on the `CreateCheckout` call, unverified, and writes an event's under the same two names. A stub that keeps to
+  `ReferenceProofOptions.DefaultReferenceField` and `DefaultProofField` passes the six checks that register with
+  the defaults and fails the two that do not, whatever its provider does. `IBillingProviderFixture.Register`,
+  `StubCall.Reference`, `StubCall.Proof` and the two event descriptions now say so.
+- A package that derives the reference proof suite also needs its stub to answer `StubAnswer.Ok` for a
+  `CreateCheckout` that opens a one-off purchase of the catalog product, in every style its declaration lists, as it
+  does for a subscription to the catalog plan.
 
 ## [0.4.0] - 2026-12-15
 

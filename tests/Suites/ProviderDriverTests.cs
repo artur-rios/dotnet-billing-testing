@@ -491,6 +491,182 @@ public class ProviderDriverTests
     }
 
     [Fact]
+    public async Task GivenACheck_WhenTheDriverMakesAPurchaseCheckout_ThenItIsForOneUnitOfTheCatalogProductWithItsOwnReference()
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var driver = new ProviderDriver(Check(new FakeFixture(), services));
+
+        // When
+        var (first, embedded) = (driver.Purchase(), driver.Purchase(CheckoutStyles.Embedded));
+
+        // Then: in the declared style unless another is asked, and nothing else set
+        Assert.Equal(CheckoutRequest.ForPurchase("kit-product", "kit_reference_abcdef12_1", CheckoutStyles.Hosted),
+            first);
+        Assert.Equal(CheckoutRequest.ForPurchase("kit-product", "kit_reference_abcdef12_2", CheckoutStyles.Embedded),
+            embedded);
+    }
+
+    [Fact]
+    public async Task GivenTheCatalogProductRefusedAsUnknown_WhenTheDriverOpensTheCheckout_ThenTheCheckFailsNamingTheCatalogCode()
+    {
+        // Given: settings that map the catalog plan and not the catalog product
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var driver = new ProviderDriver(Check(new FakeFixture(), services));
+
+        // When
+        var failure = await Record.ExceptionAsync(() => driver.OpenAsync(driver.Purchase(), "when the stub answers Ok"));
+
+        // Then
+        Assert.IsType<FailException>(failure);
+        Assert.Contains("Kit FR-PL-08", failure.Message);
+        Assert.Contains("'kit-product'", failure.Message);
+    }
+
+    [Fact]
+    public async Task GivenAProductCodeOfTheChecksOwnRefusedAsUnknown_WhenTheDriverOpensTheCheckout_ThenTheRefusalIsItsAnswer()
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var driver = new ProviderDriver(Check(new FakeFixture(), services, MappedCatalog));
+
+        // When
+        var answer = await driver.OpenAsync(driver.Purchase() with { Code = driver.Next("product") },
+            "when asked for a product code that is not in the plan map");
+
+        // Then
+        Assert.Equal("Rejected with billing.unknown_product", answer.ToString());
+    }
+
+    public static TheoryData<string, ReferenceProofOptions?> ProofOptionsOfACheck => new()
+    {
+        { "the library's defaults", null },
+        { "an app's own", AppOptions }
+    };
+
+    [Theory]
+    [MemberData(nameof(ProofOptionsOfACheck))]
+    public async Task GivenAReference_WhenTheDriverProvesIt_ThenTheProofIsTheLibrarysUnderTheFixturesSecretAndTheChecksLabel(
+        string what, ReferenceProofOptions? proofOptions)
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var fixture = new FakeFixture();
+        var driver = new ProviderDriver(Check(fixture, services, proofOptions: proofOptions));
+
+        // When
+        var proof = driver.Proof("order-77");
+
+        // Then
+        Assert.True(proof == ReferenceProof.Sign("order-77", fixture.WebhookSecret, proofOptions), what);
+        Assert.Equal(proofOptions is null, ReferenceProof.Verifies("order-77", proof, fixture.WebhookSecret));
+    }
+
+    [Theory]
+    [MemberData(nameof(ProofOptionsOfACheck))]
+    public async Task GivenACheckoutTheDriverOpens_WhenTheStubRecordsIt_ThenTheCallCarriesItsReferenceAndAProofThatVerifies(
+        string what, ReferenceProofOptions? proofOptions)
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var fixture = new FakeFixture();
+        var driver = new ProviderDriver(Check(fixture, services, MappedCatalog, proofOptions: proofOptions));
+
+        // When: a subscription checkout, then a one-off purchase checkout
+        var requests = new[] { driver.Subscription(), driver.Purchase() };
+        foreach (var request in requests)
+        {
+            await driver.OpenAsync(request, "when the stub answers Ok");
+        }
+
+        // Then: the stub found each under the field names it was told
+        Assert.Equal(requests.Select(request => request.Reference), fixture.Stub.Calls.Select(call => call.Reference));
+        Assert.All(fixture.Stub.Calls, call => Assert.True(
+            ReferenceProof.Verifies(call.Reference, call.Proof, fixture.WebhookSecret, proofOptions), what));
+    }
+
+    [Fact]
+    public async Task GivenAStubThatGoesByOtherFieldNamesThanItsProvider_WhenACheckoutIsOpened_ThenItSeesNeitherReferenceNorProof()
+    {
+        // Given: a provider registered with an app's own options, and a stub left with the library's defaults
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var fixture = new FakeFixture();
+        var driver = new ProviderDriver(Check(fixture, services, proofOptions: AppOptions));
+        fixture.FakeStub.ProofOptions = ReferenceProofOptions.Default;
+
+        // When
+        await driver.OpenAsync(driver.Subscription(), "when the stub answers Ok");
+
+        // Then
+        var call = Assert.Single(fixture.Stub.Calls);
+        Assert.Null(call.Reference);
+        Assert.Null(call.Proof);
+    }
+
+    [Fact]
+    public async Task GivenAProviderWithNoWebhookSecret_WhenTheDriverOpensACheckout_ThenTheStubSeesNeitherReferenceNorProof()
+    {
+        // Given: nothing to make a proof with
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var fixture = new FakeFixture();
+        var driver = new ProviderDriver(Check(fixture, services, withSecret: false));
+
+        // When
+        var answer = await driver.OpenAsync(driver.Subscription(), "when the stub answers Ok");
+
+        // Then
+        Assert.Equal("Ok with a CheckoutSession", answer.ToString());
+        var call = Assert.Single(fixture.Stub.Calls);
+        Assert.Null(call.Reference);
+        Assert.Null(call.Proof);
+    }
+
+    public static TheoryData<string, ReferenceProofOptions?, bool, bool> ReferencesAnEventCarries => new()
+    {
+        { "its valid proof", null, true, true },
+        { "its valid proof, under an app's own options", AppOptions, true, true },
+        { "no proof", null, false, false },
+        { "no proof, under an app's own options", AppOptions, false, false }
+    };
+
+    [Theory]
+    [MemberData(nameof(ReferencesAnEventCarries))]
+    public async Task GivenEventsCarryingAReference_WhenTheDriverSignsAndReadsThem_ThenTheFakeProviderReportsItOnlyWithItsProof(
+        string what, ReferenceProofOptions? proofOptions, bool proven, bool reported)
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var driver = new ProviderDriver(Check(new FakeFixture(), services, MappedCatalog, proofOptions: proofOptions));
+        var proof = proven ? driver.Proof("order-77") : null;
+
+        // When: a subscription event, then a purchase event
+        var subscription = driver.ReadSigned(driver.SubscriptionEvent("active") with { Reference = "order-77", Proof = proof },
+            "for a signed subscription event");
+        var purchase = driver.ReadSigned(driver.PurchaseEvent() with { Reference = "order-77", Proof = proof },
+            "for a signed purchase event");
+
+        // Then
+        var expected = reported ? "order-77" : null;
+        Assert.True(expected == Assert.IsType<WebhookReading.Event>(subscription).BillingEvent.Subscription!.Reference, what);
+        Assert.True(expected == Assert.IsType<WebhookReading.Event>(purchase).BillingEvent.Purchase!.Reference, what);
+    }
+
+    [Fact]
+    public async Task GivenAnEventCarryingAProofAndNoReference_WhenTheDriverSignsAndReadsIt_ThenTheFakeProviderReportsNone()
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var driver = new ProviderDriver(Check(new FakeFixture(), services));
+
+        // When
+        var read = driver.ReadSigned(driver.SubscriptionEvent("active") with { Proof = driver.Proof("order-77") },
+            "for a signed subscription event");
+
+        // Then
+        Assert.Null(Assert.IsType<WebhookReading.Event>(read).BillingEvent.Subscription!.Reference);
+    }
+
+    [Fact]
     public async Task GivenAStubCallBeforeAMark_WhenTheCallsSinceAreRead_ThenOnlyTheLaterOnesAreListed()
     {
         // Given
@@ -524,16 +700,30 @@ public class ProviderDriverTests
 
     private static ProviderAnswer Answer<T>(BillingResult<T> result) => ProviderAnswer.Of(result);
 
+    private const string MappedCatalog = "kit-plan:price_month:price_year,kit-product:price_once";
+
     private const string EventBody = "{\"Id\":\"evt_1\",\"Type\":\"invoice.paid\",\"Created\":1768478400}";
 
     private static CheckContext Check(FakeFixture fixture, IServiceProvider services,
         string plans = "kit-plan:price_month:price_year", ProviderBreaks breaks = ProviderBreaks.Nothing,
-        bool withSecret = true) => new(fixture,
-        new FakeBillingProvider("fake", fixture.FakeStub, PlanMap.Parse(plans, "PLANS"),
-            NullLogger<FakeBillingProvider>.Instance, breaks: breaks,
-            webhookSecret: withSecret ? fixture.WebhookSecret : null),
-        new FixedClock(ConformanceSuite<FakeFixture>.KitNow), new LogCapture(), "KIT_ABCDEF12",
-        new Dictionary<string, string>(), services);
+        bool withSecret = true, ReferenceProofOptions? proofOptions = null)
+    {
+        // As the fixture does when the kit registers it: the stub goes by the options the provider is given
+        fixture.FakeStub.ProofOptions = proofOptions ?? ReferenceProofOptions.Default;
+        return new CheckContext(fixture,
+            new FakeBillingProvider("fake", fixture.FakeStub, PlanMap.Parse(plans, "PLANS"),
+                NullLogger<FakeBillingProvider>.Instance, breaks: breaks,
+                webhookSecret: withSecret ? fixture.WebhookSecret : null, proofOptions: proofOptions),
+            new FixedClock(ConformanceSuite<FakeFixture>.KitNow), new LogCapture(), "KIT_ABCDEF12",
+            new Dictionary<string, string>(), services, proofOptions);
+    }
+
+    private static readonly ReferenceProofOptions AppOptions = new()
+    {
+        Label = "app/reference-proof/v0",
+        ReferenceField = "app_ref",
+        ProofField = "app_ref_proof"
+    };
 
     private sealed class EmbeddedOnlyFixture : FakeFixture
     {
