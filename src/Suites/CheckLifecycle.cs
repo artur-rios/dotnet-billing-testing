@@ -63,6 +63,26 @@ internal sealed class CheckLifecycle
         return services.BuildServiceProvider();
     }
 
+    // Registers once more inside a check, into services like the check's own: the same log capture, clock and
+    // stubs-only guard. What registering, building the services or resolving the service threw is given back, not
+    // thrown: a registration meant to fail is no failure of the check. The services are disposed before it returns.
+    public async Task<Exception?> TryRegisterAsync<T>(Action<IServiceCollection> register) where T : class
+    {
+        try
+        {
+            var services = Services();
+            register(services);
+            await using var built = services.BuildServiceProvider();
+            built.GetService<T>();
+        }
+        catch (Exception exception)
+        {
+            return exception;
+        }
+
+        return null;
+    }
+
     // The services every check registers into before its fixture: logging into Logs, the clock, and the
     // stubs-only guard under every IHttpClientFactory client.
     public ServiceCollection Services()

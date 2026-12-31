@@ -66,6 +66,19 @@ internal sealed class ProofOptionsProbe : ConformanceSuite<FakeFixture>
     }, proofOptions);
 }
 
+/// <summary>Runs a check that registers the provider under test again itself, as the settings suite's checks do.</summary>
+internal sealed class RegistrationProbe<TFixture> : ConformanceSuite<TFixture>
+    where TFixture : IBillingProviderFixture, new()
+{
+    public CheckContext? Context { get; private set; }
+
+    public Task Run(Func<CheckContext, ProviderRegistrar, Task> body) => CheckRegistrationsAsync((check, registrar) =>
+    {
+        Context = check;
+        return body(check, registrar);
+    });
+}
+
 /// <summary>A provider test project's derivation over the conforming fixture: xUnit runs its inherited checks.</summary>
 public sealed class ProbeOverFakeFixture : ProbeConformance<FakeFixture>;
 

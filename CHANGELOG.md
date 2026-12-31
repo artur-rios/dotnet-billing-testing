@@ -133,6 +133,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `IBillingProviderFixture` now says; and its provider logs through the `ILogger` the kit's services give it, where
   the kit's `LogCapture` is installed (a package that makes its requests through `IHttpClientFactory` removes the
   factory's default loggers, which write each request's address).
+- `SettingsConformance<TFixture>`, the settings suite (UC-08, FR-ST-01 to FR-ST-05). A provider's test project
+  derives it once per fixture and inherits five checks of how its package is registered. The package asks for every
+  setting by a name under the kit prefix, and does not register from the same settings offered under their names
+  without the prefix; with any one of the settings its fixture names as required left out, registration fails with
+  a message that names the setting in full, prefix included; no registration failure shows the value of a setting
+  (the failure of the registration without the prefix, of one with each setting left out, and of one with each
+  setting given a value of the kit's own, which a package that checks the setting's form refuses); registering the
+  provider, building its services and resolving it makes no call to the stub; and the provider's `Name` is a
+  non-empty lowercase identifier a URL path segment takes unescaped: the letters `a` to `z`, digits, `-`, `.`, `_`
+  and `~`, and neither `.` nor `..`. A registration fails when the fixture's `Register`, the building of the
+  services or the resolving of the `IBillingProvider` throws, whatever the exception, so a package may check its
+  settings when it is registered or when its provider is built; the message read is the exception's, with its inner
+  exceptions'. A failure names the rule and the registration it was made from: core BR-23 for the prefix, BR-24 for
+  a missing setting and for a value shown, BR-26 for the name, and the kit's FR-ST-04 for a call. A value looked for
+  in a failure is one of eight characters or more, and a failure of the suite never quotes one: where it repeats a
+  package's message, each value is replaced by the name of its setting.
+- The logging check covers every registration the settings suite makes: a line the provider logs while it is
+  registered, or refused, fails the check under the kit's BR-16 when it carries a key or a secret of the settings
+  it was offered, the value the kit gave a setting whose name says it holds a key, a secret, a token or a password
+  included, and the failure names the registration the line was written during.
+- A package that derives the settings suite needs its fixture to give every setting under the kit prefix, to let
+  whatever its package's registration throws come through `Register`, and to be registered more than once in a
+  check, each time on a fixture of its own. The suite never expects a setting the fixture does not name as required
+  to fail a registration, and nothing of a setting's form: a package that takes any value passes.
 
 ### Upgrading from 0.4.x
 
@@ -190,6 +214,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A package that derives the reference proof suite also needs its stub to answer `StubAnswer.Ok` for a
   `CreateCheckout` that opens a one-off purchase of the catalog product, in every style its declaration lists, as it
   does for a subscription to the catalog plan.
+- **Breaking for a provider's fixture:** `IBillingProviderFixture` has a new member,
+  `IReadOnlyCollection<string> RequiredSettings(string prefix)`, which every fixture must implement, whether or not
+  its package derives the settings suite. It returns the full names, under the prefix, of the settings among its
+  `Settings` that the package cannot be registered without, at least one: the kit cannot tell a required setting
+  from one the package does without or has a default for (a coupon map, an address to return to), and the settings
+  suite leaves out each named one in turn and expects the registration to fail naming it. A fixture that names none,
+  or names a setting its `Settings` do not hold, fails that check, which names the kit's FR-PL-02.
 
 ## [0.4.0] - 2026-12-15
 
