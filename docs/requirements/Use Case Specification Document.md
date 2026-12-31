@@ -138,7 +138,8 @@ graph LR
 1. For each provider operation, the kit programs the stub to answer Ok and calls the operation.
 2. The kit asserts the result is `Ok` with a value.
 3. The kit repeats with a client error carrying a sentinel error code and asserts `Rejected` with that
-   code.
+   code; for `GetSubscriptionStateAsync` it asserts `Unavailable`, since a subscription that cannot be read
+   is never reported as refused or canceled (core BR-13).
 4. The kit repeats with a server error, a timeout, a network failure and an answer that is not what was
    asked, and asserts `Unavailable` for each.
 5. Throughout, the kit asserts that no call threw.
@@ -151,6 +152,7 @@ graph LR
 | AF-02 | A client error yields `Rejected` without the error code, or with another code. | The check fails, naming core BR-02. |
 | AF-03 | A server error, timeout, network failure or unexpected answer yields anything but `Unavailable`. | The check fails, naming core BR-03. |
 | AF-04 | A creating or changing operation is called with an empty or 256-character idempotency key. | The kit asserts `Rejected` with the matching `billing.` code and no stub call; a provider declared to take keys must send a valid key to the stub unchanged (core BR-47). |
+| AF-05 | `GetSubscriptionStateAsync` answers anything but `Unavailable` to a client error. | The check fails, naming core BR-13. |
 
 ---
 
