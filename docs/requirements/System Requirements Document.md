@@ -103,7 +103,7 @@ graph LR
 | ID | Requirement |
 | --- | --- |
 | FR-RS-01 | The system shall check that every provider operation answers `Ok` with its value when the stub answers Ok. |
-| FR-RS-02 | The system shall check that every provider operation answers `Rejected`, carrying the stub's error code, when the stub answers a client error with that code. |
+| FR-RS-02 | The system shall check that every provider operation but `GetSubscriptionStateAsync` answers `Rejected`, carrying the stub's error code, when the stub answers a client error with that code, and that `GetSubscriptionStateAsync` answers `Unavailable`: a subscription that cannot be read is never reported as refused or canceled (core BR-13). |
 | FR-RS-03 | The system shall check that every provider operation answers `Unavailable` when the stub answers a server error. |
 | FR-RS-04 | The system shall check that every provider operation answers `Unavailable` when the stub times out. |
 | FR-RS-05 | The system shall check that every provider operation answers `Unavailable` when the stub fails at the network. |
@@ -363,7 +363,7 @@ The names below are the kit's public .NET API; the namespace is `ArturRios.Billi
 
 | Member | Description | Requirement |
 | --- | --- | --- |
-| `BillingResultConformance<TFixture>` | Checks of §3.2 for every operation. | FR-PL-01, FR-RS-01 – FR-RS-07 |
+| `BillingResultConformance<TFixture>` | Checks of §3.2 for every operation. | FR-PL-01, FR-RS-01 – FR-RS-09 |
 | `CheckoutConformance<TFixture>` | Checks of §3.3. | FR-PL-01, FR-CK-01 – FR-CK-13 |
 | `SubscriptionConformance<TFixture>` | Checks of §3.4. | FR-PL-01, FR-SU-01 – FR-SU-09 |
 | `PortalAndPriceConformance<TFixture>` | Checks of §3.5. | FR-PL-01, FR-PP-01 – FR-PP-03 |
