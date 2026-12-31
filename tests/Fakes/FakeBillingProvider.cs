@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 
 namespace ArturRios.Billing.Testing.Tests.Fakes;
@@ -8,8 +10,14 @@ namespace ArturRios.Billing.Testing.Tests.Fakes;
 /// not what was asked is Unavailable, a missing or over-long idempotency key is refused before any call, a key reaches
 /// the stub unchanged, and nothing throws. A checkout request is checked with the library before any call, opens in
 /// the styles the fake supports and passes the customer's email; a checkout is read and canceled by the status the
-/// stub reports, of the three the fake's API documents: <c>open</c>, <c>complete</c> and <c>expired</c>. Given a
-/// <see cref="ProviderBreaks"/>, it breaks exactly that rule.
+/// stub reports, of the three the fake's API documents: <c>open</c>, <c>complete</c> and <c>expired</c>. A
+/// subscription has one of the four statuses the fake's API documents, <c>trialing</c>, <c>active</c>,
+/// <c>past_due</c> and <c>canceled</c>: it is answered Canceled only for the last, a plan change to an unmapped plan
+/// code and a quantity change below one are refused before any call, and a cancellation is sent with its timing. An
+/// event is read only when <see cref="FakeSigner"/> signed it, under the provider's webhook secret, within five
+/// minutes of <c>now</c>: its subscription keeps its raw status, has no plan code when its price is not in the plan
+/// map, and is set to cancel when the event says when. Given a <see cref="ProviderBreaks"/>, it breaks exactly that
+/// rule.
 /// When given an API client, reading prices also calls it, as a provider whose requests go over HTTP does.
 /// </summary>
 public sealed class FakeBillingProvider(
@@ -20,8 +28,12 @@ public sealed class FakeBillingProvider(
     HttpClient? api = null,
     ProviderBreaks breaks = ProviderBreaks.Nothing,
     CouponMap? coupons = null,
-    IReadOnlyCollection<CheckoutStyles>? styles = null) : IBillingProvider
+    IReadOnlyCollection<CheckoutStyles>? styles = null,
+    string? webhookSecret = null) : IBillingProvider
 {
+    /// <summary>How far from <c>now</c> the fake provider's signature may be, either way.</summary>
+    public static readonly TimeSpan WebhookTolerance = TimeSpan.FromMinutes(5);
+
     /// <summary>The expiry of every checkout the fake cannot cancel, when the stub reports none.</summary>
     public static readonly DateTimeOffset CheckoutExpiry = new(2026, 1, 16, 12, 0, 0, TimeSpan.Zero);
 
@@ -50,25 +62,40 @@ public sealed class FakeBillingProvider(
     public Task<BillingResult<bool>> ChangePlanAsync(string subscriptionId, string planCode, BillingCycles cycle,
         string idempotencyKey, CancellationToken cancellationToken) =>
         Task.FromResult(ServeKeyed(new StubCall(ProviderOperations.ChangePlan), idempotencyKey, _ => Changed(),
-            refusal: plans.IdFor(planCode, cycle) is null ? BillingErrorCodes.UnknownPlan : null));
+            refusal: plans.IdFor(planCode, cycle) is null && breaks != ProviderBreaks.ChangesToUnmappedPlans
+                ? Refusal(BillingErrorCodes.UnknownPlan)
+                : null));
 
     public Task<BillingResult<bool>> ChangeQuantityAsync(string subscriptionId, int quantity, string idempotencyKey,
         CancellationToken cancellationToken) =>
         Task.FromResult(breaks == ProviderBreaks.AnswersQuantityChangesLocally
             ? BillingResult<bool>.Ok(true)
-            : ServeKeyed(new StubCall(ProviderOperations.ChangeQuantity), idempotencyKey, _ => Changed()));
+            : ServeKeyed(new StubCall(ProviderOperations.ChangeQuantity), idempotencyKey, _ => Changed(),
+                refusal: quantity < 1 && !(quantity == 0 && breaks == ProviderBreaks.AcceptsAQuantityOfZero)
+                    ? Refusal(BillingErrorCodes.QuantityInvalid)
+                    : null));
 
     public Task<BillingResult<bool>> CancelSubscriptionAsync(string subscriptionId,
         SubscriptionCancellationTimings timing, string idempotencyKey, CancellationToken cancellationToken) =>
-        Task.FromResult(ServeKeyed(new StubCall(ProviderOperations.CancelSubscription) { CancellationTiming = timing },
-            idempotencyKey, _ => Changed()));
+        Task.FromResult((breaks, timing) switch
+        {
+            (ProviderBreaks.AnswersCancellationsLocally, _) => BillingResult<bool>.Ok(true),
+            (ProviderBreaks.ThrowsOnAPeriodEndCancellation, SubscriptionCancellationTimings.AtPeriodEnd) =>
+                throw new NotSupportedException("The fake provider cancels at once only."),
+            _ => ServeKeyed(new StubCall(ProviderOperations.CancelSubscription)
+            {
+                CancellationTiming = breaks switch
+                {
+                    ProviderBreaks.CancelsImmediatelyWhateverTheTiming => SubscriptionCancellationTimings.Immediately,
+                    ProviderBreaks.SendsNoCancellationTiming => null,
+                    _ => timing
+                }
+            }, idempotencyKey, _ => Changed())
+        });
 
     public Task<BillingResult<SubscriptionCancellationStates>> GetSubscriptionStateAsync(string subscriptionId,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Serve(new StubCall(ProviderOperations.GetSubscriptionState),
-            _ => breaks == ProviderBreaks.AnswersAnUndefinedSubscriptionState
-                ? (SubscriptionCancellationStates)7
-                : SubscriptionCancellationStates.NotCanceled));
+        Task.FromResult(Serve(new StubCall(ProviderOperations.GetSubscriptionState), Canceled));
 
     public Task<BillingResult<Uri>> CreatePortalSessionAsync(string customerId, string? subscriptionId,
         CancellationToken cancellationToken) =>
@@ -98,8 +125,115 @@ public sealed class FakeBillingProvider(
             _ => [new Price("kit-product", null, [new PriceAmount(1990, "BRL")])]);
     }
 
-    public WebhookReading ReadWebhook(IReadOnlyDictionary<string, string> headers, string body,
-        DateTimeOffset now) => WebhookReading.Invalid.Instance;
+    public WebhookReading ReadWebhook(IReadOnlyDictionary<string, string> headers, string body, DateTimeOffset now)
+    {
+        if (!Authentic(headers, body, now))
+        {
+            return WebhookReading.Invalid.Instance;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<FakeEvent>(body) is { Id: not null, Type: not null } sent
+                ? new WebhookReading.Event(new BillingProviderEvent(sent.Id, sent.Type,
+                    DateTimeOffset.FromUnixTimeSeconds(sent.Created),
+                    sent.Subscription is null || breaks == ProviderBreaks.DropsTheSubscriptionOfAnEvent
+                        ? null
+                        : Subscription(sent.Subscription)))
+                : WebhookReading.Unreadable.Instance;
+        }
+        catch (Exception unreadable) when (unreadable is JsonException or ArgumentException)
+        {
+            // A body that is not the fake provider's JSON, or a subscription without what the contract requires of one.
+            return WebhookReading.Unreadable.Instance;
+        }
+    }
+
+    // A request the fake provider signed, under this provider's secret, within the tolerance of now (core BR-08).
+    private bool Authentic(IReadOnlyDictionary<string, string> headers, string body, DateTimeOffset now)
+    {
+        if (webhookSecret is null || !headers.TryGetValue(FakeSigner.HeaderName, out var header) ||
+            header.Split(',') is not [['t', '=', .. var time], ['v', '1', '=', .. var signature]] ||
+            !long.TryParse(time, NumberStyles.None, CultureInfo.InvariantCulture, out var timestamp))
+        {
+            return false;
+        }
+
+        return WebhookClock.IsWithin(DateTimeOffset.FromUnixTimeSeconds(timestamp), now, WebhookTolerance) &&
+               SignatureComparison.FixedTimeEqualsHex(FakeSigner.Signature(webhookSecret, timestamp, body), signature);
+    }
+
+    // The statuses the fake's API documents for a subscription; null for any other.
+    private static SubscriptionStates? DocumentedSubscription(string rawStatus) => rawStatus switch
+    {
+        "trialing" => SubscriptionStates.Trialing,
+        "active" => SubscriptionStates.Active,
+        "past_due" => SubscriptionStates.PastDue,
+        "canceled" => SubscriptionStates.Canceled,
+        _ => null
+    };
+
+    // A subscription as an event carries it: its documented state or Unknown, its status as sent, the plan its price
+    // maps to or none, and when it is set to cancel (core BR-11, BR-12 and BR-21).
+    private ProviderSubscription Subscription(FakeSubscription sent)
+    {
+        var state = (DocumentedSubscription(sent.Status), breaks) switch
+        {
+            (null, ProviderBreaks.TakesUndocumentedSubscriptionStatusesAsActive) => SubscriptionStates.Active,
+            (null, ProviderBreaks.ThrowsOnUndocumentedStatuses) =>
+                throw new InvalidOperationException("The fake provider does not know this subscription status."),
+            (null, _) => SubscriptionStates.Unknown,
+            (_, ProviderBreaks.ReadsEverySubscriptionAsActive) => SubscriptionStates.Active,
+            ({ } documented, _) => documented
+        };
+        var plan = plans.Find(sent.Price) is { Cycle: not null } mapped
+            ? mapped
+            : breaks == ProviderBreaks.GuessesThePlanOfAnUnmappedId
+                ? new PlanMapEntry(ConformanceCatalog.Default.PlanCode, BillingCycles.Monthly)
+                : null;
+        DateTimeOffset? cancelsAt = (sent.CancelAt, breaks) switch
+        {
+            (null, _) or (_, ProviderBreaks.IgnoresScheduledCancellations) => null,
+            ({ } at, ProviderBreaks.ReportsAnotherCancellationTime) => DateTimeOffset.FromUnixTimeSeconds(at).AddDays(1),
+            ({ } at, _) => DateTimeOffset.FromUnixTimeSeconds(at)
+        };
+        return new ProviderSubscription
+        {
+            Id = sent.Id,
+            State = state,
+            RawStatus = breaks == ProviderBreaks.NormalizesRawStatuses ? sent.Status.ToUpperInvariant() : sent.Status,
+            PlanCode = plan?.Code,
+            Cycle = plan?.Cycle,
+            Quantity = sent.Quantity,
+            CancelsAtPeriodEnd = cancelsAt is not null,
+            CancelsAt = breaks == ProviderBreaks.SetsToCancelWithoutSayingWhen ? null : cancelsAt
+        };
+    }
+
+    // Whether a subscription is canceled, by the status the stub reports: active unless it reports one, Canceled only
+    // on the API's own word, and Unavailable for a status the fake's API does not document (core BR-13).
+    private BillingResult<SubscriptionCancellationStates> Canceled(StubAnswer answer)
+    {
+        return (DocumentedSubscription(answer.RawStatus ?? "active"), breaks) switch
+        {
+            (_, ProviderBreaks.AnswersAnUndefinedSubscriptionState) => Read((SubscriptionCancellationStates)7),
+            (null, ProviderBreaks.TakesUndocumentedSubscriptionStatusesAsActive) =>
+                Read(SubscriptionCancellationStates.NotCanceled),
+            (null, ProviderBreaks.ThrowsOnUndocumentedStatuses) =>
+                throw new InvalidOperationException("The fake provider does not know this subscription status."),
+            (null, _) => BillingResult<SubscriptionCancellationStates>.Unavailable(),
+            (SubscriptionStates.Canceled, not ProviderBreaks.NeverAnswersCanceled) or
+                (SubscriptionStates.PastDue, ProviderBreaks.ReadsAPastDueSubscriptionAsCanceled) =>
+                Read(SubscriptionCancellationStates.Canceled),
+            _ => Read(SubscriptionCancellationStates.NotCanceled)
+        };
+
+        static BillingResult<SubscriptionCancellationStates> Read(SubscriptionCancellationStates state) =>
+            BillingResult<SubscriptionCancellationStates>.Ok(state);
+    }
+
+    // A change the library refuses, with the library's code (core BR-29).
+    private string Refusal(string code) => breaks == ProviderBreaks.RefusesWithItsOwnCodes ? "fake_invalid_request" : code;
 
     private bool Changed() => breaks != ProviderBreaks.AnswersFalseToChanges;
 

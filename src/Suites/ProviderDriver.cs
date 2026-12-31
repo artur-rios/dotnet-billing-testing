@@ -30,7 +30,8 @@ internal sealed record ProviderAnswer(BillingOutcomes Outcome, object? Value, st
 /// <summary>
 /// Drives the provider under test for one check: calls each operation with ids, keys and references unique to the
 /// check, programs the stub just before each call, and turns each answer into a <see cref="ProviderAnswer"/>, failing
-/// the check, under core BR-01 and naming the operation, when the provider throws.
+/// the check, under core BR-01 and naming the operation, when the provider throws. It also sends the provider the
+/// kit's events: bodies the stub builds, signed by the fixture's signer and read at the check's time.
 /// </summary>
 internal sealed class ProviderDriver
 {
@@ -69,6 +70,9 @@ internal sealed class ProviderDriver
     /// <summary>The calls the stub received after <paramref name="mark"/> calls.</summary>
     public IReadOnlyList<StubCall> Since(int mark) => [.. Stub.Calls.Skip(mark)];
 
+    /// <summary>The check's time: when the kit's events happen, and when it signs and reads them.</summary>
+    public DateTimeOffset Now => _check.Clock.GetUtcNow();
+
     /// <summary>What a stub does for an answer, worded to follow "when the stub".</summary>
     public static string Described(StubAnswer answer) => answer.Kind switch
     {
@@ -79,6 +83,17 @@ internal sealed class ProviderDriver
         StubAnswerKinds.NetworkFailure => "fails at the network",
         StubAnswerKinds.NotWhatWasAsked => "answers something that is not what was asked",
         _ => $"reports the status '{answer.RawStatus}'"
+    };
+
+    /// <summary>What reading a webhook found, worded to follow "it read".</summary>
+    public static string Described(WebhookReading? reading) => reading switch
+    {
+        WebhookReading.Invalid => "Invalid",
+        WebhookReading.Unreadable => "Unreadable",
+        WebhookReading.Event { BillingEvent.Subscription: { } subscription } =>
+            $"a subscription in the state {subscription.State} with the raw status '{subscription.RawStatus}'",
+        WebhookReading.Event => "an event about no subscription",
+        _ => "no reading"
     };
 
     /// <summary>
@@ -96,6 +111,80 @@ internal sealed class ProviderDriver
     /// <param name="circumstance">When the call is made, as a failure words it: "when the stub answers Ok".</param>
     public Task<ProviderAnswer> OpenAsync(CheckoutRequest request, string circumstance) =>
         OpenAsync(request, Next("key"), circumstance);
+
+    /// <summary>
+    /// The event the kit asks the stub to build: about a subscription to the catalog plan, monthly, in
+    /// <paramref name="rawStatus"/>, with an event id and a subscription id made for it, happening at <see cref="Now"/>
+    /// (<c>with { … }</c> to vary it).
+    /// </summary>
+    public StubSubscriptionEvent SubscriptionEvent(string rawStatus) =>
+        new(Next("event"), Next("subscription"), rawStatus, Now)
+        {
+            PlanCode = _check.Catalog.PlanCode,
+            Cycle = _check.Catalog.PlanCycles[0]
+        };
+
+    /// <summary>
+    /// Has the stub build the body of <paramref name="sent"/>, signs it with the fixture's signer at <see cref="Now"/>
+    /// and reads it with the provider at that time.
+    /// </summary>
+    /// <param name="sent">The event to send.</param>
+    /// <param name="circumstance">What is read, as a failure words it: "for a signed subscription event".</param>
+    public WebhookReading ReadSigned(StubSubscriptionEvent sent, string circumstance) =>
+        ReadSigned(Stub.SubscriptionEventBody(sent), circumstance);
+
+    /// <summary>Signs a body with the fixture's signer at <see cref="Now"/> and reads it with the provider at that time.</summary>
+    public WebhookReading ReadSigned(string body, string circumstance) =>
+        Read(_check.Signer.Sign(body, Now), body, Now, circumstance);
+
+    /// <summary>
+    /// Reads a webhook with the provider. It fails the check under core BR-01, naming <c>ReadWebhook</c>, when the
+    /// reading throws.
+    /// </summary>
+    /// <param name="headers">The request's headers, as the kit sends them.</param>
+    /// <param name="body">The request's raw body.</param>
+    /// <param name="now">The time the provider is told it is.</param>
+    /// <param name="circumstance">What is read, as a failure words it: "for a signed subscription event".</param>
+    public WebhookReading Read(IReadOnlyDictionary<string, string> headers, string body, DateTimeOffset now,
+        string circumstance)
+    {
+        try
+        {
+            return _check.Provider.ReadWebhook(headers, body, now);
+        }
+        catch (Exception exception)
+        {
+            throw CheckLifecycle.Failure(ProviderRules.Result,
+                $"{nameof(IBillingProvider.ReadWebhook)} to answer a reading {circumstance}",
+                $"it threw {exception.GetType().Name}: {exception.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Asks for a change of plan, of a subscription and with a key made for the call. The plan code is the check's
+    /// to choose, so a refusal of it as unknown is the provider's answer, never the catalog's fault.
+    /// </summary>
+    /// <param name="planCode">The plan code to move to.</param>
+    /// <param name="cycle">The cycle to move to.</param>
+    /// <param name="circumstance">When the call is made, as a failure words it.</param>
+    public Task<ProviderAnswer> ChangePlanAsync(string planCode, BillingCycles cycle, string circumstance) =>
+        AnsweredAsync(ProviderOperations.ChangePlan, circumstance, () => _check.Provider.ChangePlanAsync(
+            Next("subscription"), planCode, cycle, Next("key"), _check.CancellationToken));
+
+    /// <summary>Asks for a change of quantity, of a subscription and with a key made for the call.</summary>
+    /// <param name="quantity">The number of seats to change to.</param>
+    /// <param name="circumstance">When the call is made, as a failure words it.</param>
+    public Task<ProviderAnswer> ChangeQuantityAsync(int quantity, string circumstance) =>
+        AnsweredAsync(ProviderOperations.ChangeQuantity, circumstance, () => _check.Provider.ChangeQuantityAsync(
+            Next("subscription"), quantity, Next("key"), _check.CancellationToken));
+
+    /// <summary>Asks for a cancellation, of a subscription and with a key made for the call.</summary>
+    /// <param name="timing">When the cancellation is to take effect.</param>
+    /// <param name="circumstance">When the call is made, as a failure words it.</param>
+    public Task<ProviderAnswer> CancelSubscriptionAsync(SubscriptionCancellationTimings timing, string circumstance) =>
+        AnsweredAsync(ProviderOperations.CancelSubscription, circumstance, () =>
+            _check.Provider.CancelSubscriptionAsync(Next("subscription"), timing, Next("key"),
+                _check.CancellationToken));
 
     /// <summary>Programs the stub to <paramref name="answer"/> the operation's next call, and calls it with a fresh key.</summary>
     public Task<ProviderAnswer> RunAsync(ProviderOperations operation, StubAnswer answer)
@@ -163,6 +252,21 @@ internal sealed class ProviderDriver
         {
             CheckLifecycle.RequireCatalogMapped(result, plan);
             return ProviderAnswer.Of(result);
+        }
+    }
+
+    // One call of the check's own making: its answer, or the check's failure under core BR-01 when it throws.
+    private static async Task<ProviderAnswer> AnsweredAsync<T>(ProviderOperations operation, string circumstance,
+        Func<Task<BillingResult<T>>> call)
+    {
+        try
+        {
+            return ProviderAnswer.Of(await call());
+        }
+        catch (Exception exception)
+        {
+            throw CheckLifecycle.Failure(ProviderRules.Result, $"{operation} to answer a billing result {circumstance}",
+                $"it threw {exception.GetType().Name}: {exception.Message}");
         }
     }
 

@@ -11,7 +11,13 @@ internal static class ProviderRules
 
     public const string Reference = "Core BR-04 and BR-29 (reference)";
 
+    public const string SubscriptionState = "Core BR-11 and BR-12 (subscription state)";
+
+    public const string ScheduledCancellation = "Core BR-12 (scheduled cancellation)";
+
     public const string UnreadableSubscription = "Core BR-13 (subscription that cannot be read)";
+
+    public const string CanceledSubscription = "Core BR-13 (canceled subscription)";
 
     public const string CheckoutCancellation = "Core BR-14 (checkout cancellation)";
 
@@ -25,7 +31,11 @@ internal static class ProviderRules
 
     public const string PlanMap = "Core BR-20 and BR-29 (plan map)";
 
+    public const string UnmappedProviderId = "Core BR-21 (provider id outside the plan map)";
+
     public const string IdempotencyKey = "Core BR-47 (idempotency key)";
 
     public const string CustomerEmail = "Core BR-48 (customer email)";
+
+    public const string SubscriptionCancellation = "Core BR-49 (subscription cancellation)";
 }

@@ -90,7 +90,10 @@ public enum ProviderBreaks
     /// <summary>Calls its API before refusing a request the library refuses (core BR-29).</summary>
     CallsBeforeRefusingRequests,
 
-    /// <summary>Refuses what the library refuses with a code of its own (core BR-29).</summary>
+    /// <summary>
+    /// Refuses what the library refuses, in a checkout, a plan change or a quantity change, with a code of its own
+    /// (core BR-29).
+    /// </summary>
     RefusesWithItsOwnCodes,
 
     /// <summary>Opens a checkout whose coupon code is not in its coupon map, without the coupon (core BR-18).</summary>
@@ -99,7 +102,9 @@ public enum ProviderBreaks
     /// <summary>Takes a reference of 201 characters, one more than the contract allows (core BR-04).</summary>
     AcceptsA201CharacterReference,
 
-    /// <summary>Takes a quantity of zero, one less than the contract allows (core BR-17).</summary>
+    /// <summary>
+    /// Takes a quantity of zero, one less than the contract allows, in a checkout and in a quantity change (core BR-17).
+    /// </summary>
     AcceptsAQuantityOfZero,
 
     /// <summary>Opens a checkout for a plan or product code that is not in its plan map (core BR-20).</summary>
@@ -123,7 +128,10 @@ public enum ProviderBreaks
     /// <summary>Reads every checkout its API documents as Open (core BR-15).</summary>
     ReadsEveryCheckoutAsOpen,
 
-    /// <summary>Reports a checkout's status in upper case, not as its API wrote it (core BR-15).</summary>
+    /// <summary>
+    /// Reports a status in upper case, not as its API wrote it: a checkout's (core BR-15) and, in an event, a
+    /// subscription's (core BR-12).
+    /// </summary>
     NormalizesRawStatuses,
 
     /// <summary>Reads a checkout status its API does not document as Open (core BR-15).</summary>
@@ -132,7 +140,10 @@ public enum ProviderBreaks
     /// <summary>Answers a checkout status its API does not document Rejected (core BR-15).</summary>
     RejectsUndocumentedStatuses,
 
-    /// <summary>Throws on a checkout status its API does not document (core BR-01).</summary>
+    /// <summary>
+    /// Throws on a status its API does not document: a checkout's, and a subscription's, read or in an event (core
+    /// BR-01).
+    /// </summary>
     ThrowsOnUndocumentedStatuses,
 
     /// <summary>Cancels a checkout that had already expired, and answers Canceled (core BR-14).</summary>
@@ -150,5 +161,50 @@ public enum ProviderBreaks
     /// Cancels no checkout, and answers NotCancelable without looking at the checkout's status, expired and paid ones
     /// included (core BR-14).
     /// </summary>
-    CannotCancelWhateverTheStatus
+    CannotCancelWhateverTheStatus,
+
+    /// <summary>Reads every subscription its API documents as Active (core BR-11).</summary>
+    ReadsEverySubscriptionAsActive,
+
+    /// <summary>
+    /// Takes a subscription status its API does not document as active: Active in an event, and NotCanceled when asked
+    /// whether the subscription is canceled (core BR-11 and BR-13).
+    /// </summary>
+    TakesUndocumentedSubscriptionStatusesAsActive,
+
+    /// <summary>Answers NotCanceled to the read of a subscription its API says is canceled (core BR-13).</summary>
+    NeverAnswersCanceled,
+
+    /// <summary>Answers Canceled to the read of a subscription its API says is past due (core BR-13).</summary>
+    ReadsAPastDueSubscriptionAsCanceled,
+
+    /// <summary>Reports the catalog plan for a provider id that is not in its plan map (core BR-21).</summary>
+    GuessesThePlanOfAnUnmappedId,
+
+    /// <summary>Reports no subscription as set to cancel, whatever its API says (core BR-12).</summary>
+    IgnoresScheduledCancellations,
+
+    /// <summary>Reports a scheduled cancellation a day after the time its API gave (core BR-12).</summary>
+    ReportsAnotherCancellationTime,
+
+    /// <summary>Reports a subscription as set to cancel, without the time its API gave (core BR-12).</summary>
+    SetsToCancelWithoutSayingWhen,
+
+    /// <summary>Reads an event about a subscription as an event about nothing (core BR-11).</summary>
+    DropsTheSubscriptionOfAnEvent,
+
+    /// <summary>Asks its API to move a subscription to a plan code that is not in its plan map (core BR-20).</summary>
+    ChangesToUnmappedPlans,
+
+    /// <summary>Asks its API to cancel a subscription at once, whatever timing it was asked (core BR-49).</summary>
+    CancelsImmediatelyWhateverTheTiming,
+
+    /// <summary>Asks its API to cancel a subscription without saying when (core BR-49).</summary>
+    SendsNoCancellationTiming,
+
+    /// <summary>Answers a subscription cancellation Ok without calling its API (core BR-49).</summary>
+    AnswersCancellationsLocally,
+
+    /// <summary>Throws when asked to cancel a subscription at the end of its period (core BR-01).</summary>
+    ThrowsOnAPeriodEndCancellation
 }

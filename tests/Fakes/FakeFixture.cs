@@ -4,8 +4,9 @@ using Microsoft.Extensions.Logging;
 namespace ArturRios.Billing.Testing.Tests.Fakes;
 
 /// <summary>
-/// The conforming fixture: it registers <see cref="FakeBillingProvider"/> from an API key, a plan map and a coupon map
-/// read under the kit prefix. Rule-breaking fixtures derive from it and change exactly one behavior.
+/// The conforming fixture: it registers <see cref="FakeBillingProvider"/> from an API key, a webhook secret, a plan
+/// map and a coupon map read under the kit prefix. Rule-breaking fixtures derive from it and change exactly one
+/// behavior.
 /// </summary>
 public class FakeFixture : IBillingProviderFixture
 {
@@ -15,7 +16,7 @@ public class FakeFixture : IBillingProviderFixture
 
     public IBillingProviderStub Stub => FakeStub;
 
-    public IWebhookSigner Signer => new FakeSigner(WebhookSecret);
+    public virtual IWebhookSigner Signer => new FakeSigner(WebhookSecret);
 
     public virtual ProviderCapabilities Capabilities => new()
     {
@@ -23,7 +24,9 @@ public class FakeFixture : IBillingProviderFixture
         CanCancelCheckout = true,
         SubscriptionStatuses =
         [
+            new("trialing", SubscriptionStates.Trialing),
             new("active", SubscriptionStates.Active),
+            new("past_due", SubscriptionStates.PastDue),
             new("canceled", SubscriptionStates.Canceled)
         ],
         CheckoutStatuses =
@@ -44,7 +47,8 @@ public class FakeFixture : IBillingProviderFixture
         {
             [$"{prefix}_API_KEY"] = $"sk_fake_{Guid.NewGuid():N}",
             [$"{prefix}_WEBHOOK_SECRET"] = WebhookSecret,
-            [$"{prefix}_PLANS"] = $"{catalog.PlanCode}:price_month:price_year,{catalog.ProductCode}:price_once",
+            [$"{prefix}_PLANS"] = $"{catalog.PlanCode}:{FakeStub.MonthlyPriceId}:{FakeStub.YearlyPriceId}," +
+                                  $"{catalog.ProductCode}:price_once",
             [$"{prefix}_COUPONS"] = $"{catalog.CouponCode}:discount_fake"
         };
 
@@ -55,9 +59,10 @@ public class FakeFixture : IBillingProviderFixture
         settings.Required("API_KEY");
         var plans = PlanMap.Parse(settings.Optional("PLANS"), settings.FullName("PLANS"));
         var coupons = CouponMap.Parse(settings.Optional("COUPONS"), settings.FullName("COUPONS"));
+        var webhookSecret = settings.Optional("WEBHOOK_SECRET");
         services.AddSingleton<IBillingProvider>(provider => new FakeBillingProvider(ProviderName, FakeStub, plans,
             provider.GetRequiredService<ILogger<FakeBillingProvider>>(), ApiClient(provider), Breaks, coupons,
-            SupportedStyles));
+            SupportedStyles, webhookSecret));
     }
 
     /// <summary>The checkout styles the registered provider opens: the declared ones, for the conforming fixture.</summary>
