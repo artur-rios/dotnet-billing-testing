@@ -19,6 +19,12 @@ public interface IBillingProviderStub
     /// Queues an answer for the next call of an operation. Answers queued for the same operation are given in the order
     /// they were queued.
     /// </summary>
+    /// <remarks>
+    /// The answer serves the operation's next call whatever checkout, subscription or customer id that call names: the
+    /// kit makes its ids for each check and never tells the stub. A stub built on <see cref="ProgrammableHttpHandler"/>,
+    /// which matches a path exactly, therefore routes its provider's requests to operations itself where a path
+    /// carries an id.
+    /// </remarks>
     /// <param name="operation">The operation whose next call gets the answer.</param>
     /// <param name="answer">What the stub does on that call.</param>
     void Answer(ProviderOperations operation, StubAnswer answer);

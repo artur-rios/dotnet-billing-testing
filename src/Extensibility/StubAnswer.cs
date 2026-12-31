@@ -33,6 +33,10 @@ public sealed record StubAnswer
     public static StubAnswer Ok() => new(StubAnswerKinds.Ok);
 
     /// <summary>Answer a 4xx-class error with a provider error code.</summary>
+    /// <remarks>
+    /// The stub answers the status and body its provider uses to refuse a request, so that the package reads the code:
+    /// never a 4xx the package treats as a passing failure, such as a 429 it answers Unavailable.
+    /// </remarks>
     /// <param name="errorCode">The provider's error code.</param>
     /// <returns>The answer.</returns>
     /// <exception cref="ArgumentException"><paramref name="errorCode"/> is null, empty or white space.</exception>

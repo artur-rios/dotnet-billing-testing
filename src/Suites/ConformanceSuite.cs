@@ -65,11 +65,6 @@ public abstract class ConformanceSuite<TFixture> where TFixture : IBillingProvid
     protected static void RequireCatalogMapped<T>(BillingResult<T> result, string catalogCode)
     {
         ArgumentNullException.ThrowIfNull(result);
-        if (result.Outcome == BillingOutcomes.Rejected && result.ErrorCode is BillingErrorCodes.UnknownPlan
-                or BillingErrorCodes.UnknownProduct or BillingErrorCodes.UnknownCoupon)
-        {
-            Fail(KitRules.Catalog, $"the fixture's settings to map the catalog code '{catalogCode}'",
-                $"the provider refused it with {result.ErrorCode}");
-        }
+        CheckLifecycle.RequireCatalogMapped(result, catalogCode);
     }
 }

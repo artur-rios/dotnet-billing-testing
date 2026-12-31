@@ -49,8 +49,11 @@ public class FakeFixture : IBillingProviderFixture
         settings.Required("API_KEY");
         var plans = PlanMap.Parse(settings.Optional("PLANS"), settings.FullName("PLANS"));
         services.AddSingleton<IBillingProvider>(provider => new FakeBillingProvider(ProviderName, FakeStub, plans,
-            provider.GetRequiredService<ILogger<FakeBillingProvider>>(), ApiClient(provider)));
+            provider.GetRequiredService<ILogger<FakeBillingProvider>>(), ApiClient(provider), Breaks));
     }
 
     protected virtual HttpClient? ApiClient(IServiceProvider provider) => null;
+
+    /// <summary>The one rule the registered provider breaks; none for the conforming fixture.</summary>
+    protected virtual ProviderBreaks Breaks => ProviderBreaks.Nothing;
 }
