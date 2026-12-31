@@ -12,10 +12,11 @@ against instead of a payment company.
 
 > **Status:** in development, and published: `ArturRios.Billing.Testing` is on nuget.org, at `0.4.0`.
 > The plug-in points (M-01, M-02) and the gateway checks with `FakePaymentGateway` (M-06) are built.
-> Of the provider checks (M-03 to M-05), the billing result checks, `BillingResultConformance<TFixture>`,
-> the checkout checks, `CheckoutConformance<TFixture>`, and the subscription checks,
-> `SubscriptionConformance<TFixture>`, are built and ship in the next release; the others are not yet (see
-> [Roadmap](#roadmap)).
+> Of the provider checks (M-03 to M-05), the operation checks (M-03) are built and ship in the next release:
+> the billing result checks, `BillingResultConformance<TFixture>`, the checkout checks,
+> `CheckoutConformance<TFixture>`, the subscription checks, `SubscriptionConformance<TFixture>`, and the
+> portal and price checks, `PortalAndPriceConformance<TFixture>`. The webhook, reference proof, logging,
+> settings and billing-off checks (M-04, M-05) are not yet (see [Roadmap](#roadmap)).
 
 ## What it does
 
@@ -168,7 +169,7 @@ view.
 | [#4](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/4) | UC-02 — Check billing results | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | done |
 | [#5](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/5) | UC-03 — Check checkouts | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | done |
 | [#6](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/6) | UC-04 — Check subscription operations | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | done |
-| [#7](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/7) | UC-05 — Check the portal and prices | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+| [#7](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/7) | UC-05 — Check the portal and prices | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | done |
 
 ### M-04 — Webhook and security checks
 

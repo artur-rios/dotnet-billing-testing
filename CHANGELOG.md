@@ -54,6 +54,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `StubSubscriptionEvent`, the neutral description of an event about a subscription: its event id, subscription
   id, raw status and time, the catalog plan and cycle it is to (none for a provider id the plan map does not hold)
   and, when it is scheduled to cancel, when.
+- `PortalAndPriceConformance<TFixture>`, the portal and price suite (UC-05, FR-PP-01 to FR-PP-03). A provider's
+  test project derives it once per fixture and inherits three checks: `CreatePortalSessionAsync` answers Ok with an
+  absolute URI when the stub accepts the session; `GetPricesAsync` returns one price for each cycle of the catalog
+  plan and one for the catalog product, under the catalog's codes, each with an amount in every currency the
+  capability declaration lists; and every price it returns carries at least one amount and no currency twice, each
+  amount zero or more minor units with a three-letter currency code, the one-off product's price with no cycle. A
+  failure names the rule and the operation: the kit's FR-PP-01 for the portal, core BR-22 or BR-42 for a price, and
+  BR-01 when a call throws. The declared currencies are compared whatever their case; a declaration that lists none
+  leaves no currency to look for; and an amount in a currency the declaration does not list, or a price under a code
+  the catalog does not have, is not a fault. `ArturRios.Billing`'s `Price` and `PriceAmount` already refuse a
+  negative amount, a currency code that is not three letters, a price with no amount and one with two amounts in
+  the same currency, so a package meets those as the library's `ArgumentException`; the suite reads each price for
+  them all the same.
+- A package that derives it needs no new member on its stub or fixture. Its stub answers `StubAnswer.Ok` for
+  `CreatePortalSession` with the portal's address, for whatever customer id the kit passes, and for `GetPrices`
+  with a price for each cycle of the catalog plan and for the catalog product, under the provider ids its
+  fixture's settings map them to, each with an amount in every currency its declaration's `Currencies` lists.
+  `IBillingProviderStub.Answer` now says so.
 
 ### Upgrading from 0.4.x
 

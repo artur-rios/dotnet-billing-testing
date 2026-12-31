@@ -3,10 +3,12 @@ using System.Text.Json;
 namespace ArturRios.Billing.Testing.Tests.Fakes;
 
 /// <summary>
-/// The fake provider's stub: answers queued per operation, Ok when none is queued, and the bodies of the fake
-/// provider's events, which are JSON.
+/// The fake provider's stub: answers queued per operation, Ok when none is queued, the bodies of the fake provider's
+/// events, which are JSON, and the prices the fake provider's API lists, in the currencies its fixture says it sells
+/// in.
 /// </summary>
-public sealed class FakeStub : IBillingProviderStub
+/// <param name="currencies">The currencies the stub's prices are sold in, read each time they are listed.</param>
+public sealed class FakeStub(Func<IReadOnlyList<string>> currencies) : IBillingProviderStub
 {
     /// <summary>The fake provider's id of the catalog plan's monthly price.</summary>
     public const string MonthlyPriceId = "price_month";
@@ -14,7 +16,10 @@ public sealed class FakeStub : IBillingProviderStub
     /// <summary>The fake provider's id of the catalog plan's yearly price.</summary>
     public const string YearlyPriceId = "price_year";
 
-    /// <summary>A price the fake provider has that no fixture's settings map.</summary>
+    /// <summary>The fake provider's id of the catalog product's price.</summary>
+    public const string ProductPriceId = "price_once";
+
+    /// <summary>A price the fake provider has that the conforming fixture's settings do not map.</summary>
     public const string UnmappedPriceId = "price_made_by_hand";
 
     private readonly Lock _gate = new();
@@ -29,6 +34,26 @@ public sealed class FakeStub : IBillingProviderStub
             {
                 return [.. _calls];
             }
+        }
+    }
+
+    /// <summary>
+    /// The prices the fake provider's API lists when it answers Ok: the catalog plan's two, the catalog product's and
+    /// one made by hand, each with an amount, in minor units, in every currency the stub sells in.
+    /// </summary>
+    public IReadOnlyList<FakePrice> PriceList
+    {
+        get
+        {
+            var sold = currencies();
+            return
+            [
+                Listed(MonthlyPriceId, 1990), Listed(YearlyPriceId, 19900), Listed(ProductPriceId, 4990),
+                Listed(UnmappedPriceId, 100)
+            ];
+
+            FakePrice Listed(string id, long amount) =>
+                new(id, [.. sold.Select(currency => new FakeAmount(amount, currency))]);
         }
     }
 
@@ -86,3 +111,13 @@ public sealed record FakeEvent(string? Id, string? Type, long Created, FakeSubsc
 /// <param name="Quantity">Its number of seats.</param>
 /// <param name="CancelAt">When it is set to cancel, in Unix seconds; null when it is not.</param>
 public sealed record FakeSubscription(string Id, string Status, string Price, int Quantity, long? CancelAt);
+
+/// <summary>A price as the fake provider's API lists it.</summary>
+/// <param name="Id">The price's id, which a plan map holds or not.</param>
+/// <param name="Amounts">What it costs, in each currency it is sold in.</param>
+public sealed record FakePrice(string Id, IReadOnlyList<FakeAmount> Amounts);
+
+/// <summary>What a price costs in one currency, as the fake provider's API lists it.</summary>
+/// <param name="Amount">The amount, in the currency's minor units.</param>
+/// <param name="Currency">The currency's ISO 4217 code.</param>
+public sealed record FakeAmount(long Amount, string Currency);
