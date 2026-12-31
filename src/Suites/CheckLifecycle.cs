@@ -47,7 +47,10 @@ internal sealed class CheckLifecycle
     public static Dictionary<string, string> Copy(IReadOnlyDictionary<string, string>? settings) =>
         new(settings ?? new Dictionary<string, string>(), StringComparer.Ordinal);
 
-    public ServiceProvider Build(Action<IServiceCollection> register, string registrationRule)
+    // What is registered is the fixture's provider or gateway, from the settings the fixture gave, unless the suite
+    // says what else it expects to register: billing off, which has no fixture and no setting.
+    public ServiceProvider Build(Action<IServiceCollection> register, string registrationRule,
+        string expected = "the fixture to register from the settings it gave")
     {
         var services = Services();
         try
@@ -56,7 +59,7 @@ internal sealed class CheckLifecycle
         }
         catch (Exception exception)
         {
-            throw Failure(registrationRule, "the fixture to register from the settings it gave",
+            throw Failure(registrationRule, expected,
                 $"registering threw {exception.GetType().Name}: {exception.Message}");
         }
 
@@ -95,13 +98,15 @@ internal sealed class CheckLifecycle
         return services;
     }
 
-    public static T Resolve<T>(ServiceProvider services, string registrationRule) where T : class =>
-        services.GetService<T>() ?? throw Failure(registrationRule,
-            $"the fixture to register an {typeof(T).Name}", "it registered none");
+    public static T Resolve<T>(ServiceProvider services, string registrationRule, string registrant = "the fixture")
+        where T : class => services.GetService<T>() ?? throw Failure(registrationRule,
+        $"{registrant} to register an {typeof(T).Name}", "it registered none");
 
     // Runs a check's body. A request sent around the stub fails the check whatever the body concluded; the audit, when
-    // there is one, is held only once the body has passed, so a check's own failure is never hidden by it.
-    public async Task RunAsync(Func<Task> check, Action? audit = null)
+    // there is one, is held only once the body has passed, so a check's own failure is never hidden by it. A suite
+    // with no stub for a request to reach says so in what it expects of every request.
+    public async Task RunAsync(Func<Task> check, Action? audit = null,
+        string everyRequest = "every request to reach the fixture's stub")
     {
         ExceptionDispatchInfo? failure = null;
         try
@@ -115,7 +120,7 @@ internal sealed class CheckLifecycle
 
         if (!_bypasses.IsEmpty)
         {
-            throw Failure(KitRules.StubsOnly, "every request to reach the fixture's stub",
+            throw Failure(KitRules.StubsOnly, everyRequest,
                 $"one was sent around it: {string.Join(", ", _bypasses)}" +
                 (failure is null ? "" : $"; the check also failed: {failure.SourceException.Message}"));
         }

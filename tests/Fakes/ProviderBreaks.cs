@@ -416,6 +416,41 @@ public enum ProviderBreaks
     /// </summary>
     TakesProofsUnderTheDefaultLabelToo,
 
+    /// <summary>
+    /// As billing off, answers Ok with a value, where billing off answers Unavailable: every operation, or the one a
+    /// <see cref="FakeBillingOffProvider"/> is told (core BR-25).
+    /// </summary>
+    BillingOffAnswersOk,
+
+    /// <summary>
+    /// As billing off, answers Rejected with a code of its own, where billing off answers Unavailable: every
+    /// operation, or the one a <see cref="FakeBillingOffProvider"/> is told (core BR-25).
+    /// </summary>
+    BillingOffRejects,
+
+    /// <summary>
+    /// As billing off, throws, where billing off answers Unavailable: every operation, or the one a
+    /// <see cref="FakeBillingOffProvider"/> is told (core BR-25).
+    /// </summary>
+    BillingOffThrows,
+
+    /// <summary>
+    /// As billing off, reads a webhook Unreadable, where billing off reads it Invalid: every webhook, or the one a
+    /// <see cref="FakeBillingOffProvider"/> is told (core BR-25).
+    /// </summary>
+    BillingOffReadsWebhooksUnreadable,
+
+    /// <summary>
+    /// As billing off, reads a webhook as an event it never verified, where billing off reads it Invalid (core BR-25).
+    /// </summary>
+    BillingOffReadsWebhooksAsEvents,
+
+    /// <summary>As billing off, throws when it is given a webhook, where billing off reads it Invalid (core BR-25).</summary>
+    BillingOffThrowsOnWebhooks,
+
+    /// <summary>As billing off, answers no reading to a webhook, where billing off reads it Invalid (core BR-25).</summary>
+    BillingOffAnswersNoReading,
+
     /// <summary>Logs the customer id it opens a portal for, in the line's message (kit BR-16).</summary>
     LogsCustomerIds,
 

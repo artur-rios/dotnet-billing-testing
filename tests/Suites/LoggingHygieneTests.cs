@@ -20,7 +20,8 @@ internal sealed class LoggingProbe<TFixture> : ConformanceSuite<TFixture>
 
 /// <summary>
 /// UC-09: in every check of every generic suite, the kit captures the provider's logs and fails the check when a line
-/// carries a sentinel value or a body (FR-LG-01 to FR-LG-03, kit BR-16).
+/// carries a sentinel value or a body (FR-LG-01 to FR-LG-03, kit BR-16). The billing-off suite's checks are held to
+/// it as well.
 /// </summary>
 [Trait("Category", "Unit")]
 public class LoggingHygieneTests
@@ -31,7 +32,11 @@ public class LoggingHygieneTests
 
     private const string ByTheFake = " by 'ArturRios.Billing.Testing.Tests.Fakes.FakeBillingProvider' ";
 
-    // Every generic suite, each closed over the fixture a test runs it with
+    private const string ByTheFakeBillingOff =
+        " by 'ArturRios.Billing.Testing.Tests.Fakes.FakeBillingOffProvider' ";
+
+    // Every generic suite, each closed over the fixture a test runs it with, and the billing-off suite, run against
+    // that fixture's billing off: the fake package's, which logs what the fixture's provider logs
     private static readonly Dictionary<string, Type> Suites = new()
     {
         ["BillingResult"] = typeof(BillingResultConformanceOver<>),
@@ -40,7 +45,8 @@ public class LoggingHygieneTests
         ["PortalAndPrice"] = typeof(PortalAndPriceConformanceOver<>),
         ["Webhook"] = typeof(WebhookConformanceOver<>),
         ["ReferenceProof"] = typeof(ReferenceProofConformanceOver<>),
-        ["Settings"] = typeof(SettingsConformanceOver<>)
+        ["Settings"] = typeof(SettingsConformanceOver<>),
+        ["BillingOff"] = typeof(BillingOffConformanceOver<>)
     };
 
     // AF-01, a check for each kind of value, each place of a line and each operation: the suite, the check, and what
@@ -108,7 +114,16 @@ public class LoggingHygieneTests
 
         // What an event carries: its subscription's id, and its reference
         { nameof(LogsTheSubscriptionsOfEventsFixture), "Subscription", "EveryDeclaredSubscriptionStatusMapsToItsDeclaredState", "Information" + ByTheFake + "during ReadWebhook carries a subscription id in its message" },
-        { nameof(LogsTheReferencesOfEventsFixture), "ReferenceProof", "AnEventWithAValidProofReportsItsReference", "Information" + ByTheFake + "during ReadWebhook carries a reference in its message" }
+        { nameof(LogsTheReferencesOfEventsFixture), "ReferenceProof", "AnEventWithAValidProofReportsItsReference", "Information" + ByTheFake + "during ReadWebhook carries a reference in its message" },
+
+        // Billing off: what the suite gives it is held to the rule as what a provider is given
+        { nameof(LogsCustomerIdsFixture), "BillingOff", "EveryOperationAnswersUnavailable", "Information" + ByTheFakeBillingOff + "during CreatePortalSession carries a customer id in its message" },
+        { nameof(LogsSubscriptionIdsFixture), "BillingOff", "EveryOperationAnswersUnavailable", "Information" + ByTheFakeBillingOff + "during ChangePlan carries a subscription id in its message" },
+        { nameof(LogsCheckoutIdsFixture), "BillingOff", "EveryOperationAnswersUnavailable", "Information" + ByTheFakeBillingOff + "during GetCheckoutState carries a checkout id in its message" },
+        { nameof(LogsReferencesFixture), "BillingOff", "EveryOperationAnswersUnavailable", "Information" + ByTheFakeBillingOff + "during CreateCheckout carries a reference in its message" },
+        { nameof(LogsIdempotencyKeysFixture), "BillingOff", "EveryOperationAnswersUnavailable", "Debug" + ByTheFakeBillingOff + "during CreateCheckout carries a key in its message" },
+        { nameof(LogsIdempotencyKeysInInnerExceptionsFixture), "BillingOff", "EveryOperationAnswersUnavailable", "Error" + ByTheFakeBillingOff + "during CreateCheckout carries a key in its exception" },
+        { nameof(LogsWebhookBodiesFixture), "BillingOff", "EveryWebhookReadsInvalid", "Debug" + ByTheFakeBillingOff + "during ReadWebhook carries a webhook body the kit sent in its message" }
     };
 
     [Theory]
@@ -194,8 +209,8 @@ public class LoggingHygieneTests
             }
         }
 
-        // Then: the checks that only read webhooks or prices, the two the fake's declaration makes moot, and the
-        // settings suite's, which register the provider and call no operation
+        // Then: the checks that only read webhooks or prices, the two the fake's declaration makes moot, the
+        // settings suite's, which register the provider and call no operation, and billing off's webhooks
         Assert.Equal(
         [
             "Checkout.AnEmbeddedCheckoutReturnsASessionWithAUrlOrAClientSecret",
@@ -226,9 +241,10 @@ public class LoggingHygieneTests
             "Settings.NoRegistrationFailureShowsASettingsValue",
             "Settings.RegistrationMakesNoStubCall",
             "Settings.SettingsAreReadUnderTheKitPrefix",
-            "Settings.TheProvidersNameIsALowercasePathSegment"
+            "Settings.TheProvidersNameIsALowercasePathSegment",
+            "BillingOff.EveryWebhookReadsInvalid"
         ], passed);
-        Assert.Equal(61, EveryCheck().Count());
+        Assert.Equal(63, EveryCheck().Count());
     }
 
     private static readonly Type[] Conforming =

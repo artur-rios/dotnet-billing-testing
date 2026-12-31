@@ -11,16 +11,18 @@ same way, and ships **`FakePaymentGateway`**, an in-memory gateway a billing eng
 against instead of a payment company.
 
 > **Status:** in development, and published: `ArturRios.Billing.Testing` is on nuget.org, at `0.4.0`.
+> Every use case of the backlog is built (see [Roadmap](#roadmap)).
 > The plug-in points (M-01, M-02) and the gateway checks with `FakePaymentGateway` (M-06) are built.
-> Of the provider checks (M-03 to M-05), the operation checks (M-03) are built and ship in the next release:
+> The provider checks (M-03 to M-05) are built too, and ship in the next release. The operation checks (M-03):
 > the billing result checks, `BillingResultConformance<TFixture>`, the checkout checks,
 > `CheckoutConformance<TFixture>`, the subscription checks, `SubscriptionConformance<TFixture>`, and the
-> portal and price checks, `PortalAndPriceConformance<TFixture>`. So are the webhook and security checks (M-04):
+> portal and price checks, `PortalAndPriceConformance<TFixture>`. The webhook and security checks (M-04):
 > the webhook reading checks, `WebhookConformance<TFixture>`, the reference proof checks,
 > `ReferenceProofConformance<TFixture>`, and the logging check, which is no suite of its own: every check of every
 > provider suite ends with it, and fails when the provider logged an id, a reference, a key, a secret or a body the
-> kit used. Of the settings and billing-off checks (M-05), the settings and registration checks,
-> `SettingsConformance<TFixture>`, are built too; the billing-off check is not yet (see [Roadmap](#roadmap)).
+> kit used. And the settings and billing-off checks (M-05): the settings and registration checks,
+> `SettingsConformance<TFixture>`, and the billing-off checks, `BillingOffConformance`, a concrete suite that
+> holds `NullBillingProvider` to billing off with no fixture to supply.
 
 ## What it does
 
@@ -106,7 +108,9 @@ dotnet add package ArturRios.Billing.Testing
 Add it to a provider's **test project** only, never to the provider package itself. The provider
 implements `IBillingProviderFixture` — how to build it, its stub, its webhook signer and its
 capability declaration — and its test classes derive from the kit's suites, such as
-`CheckoutConformance<TFixture>` and `WebhookConformance<TFixture>`, inheriting every check. The kit
+`CheckoutConformance<TFixture>` and `WebhookConformance<TFixture>`, inheriting every check.
+`BillingOffConformance` needs no fixture: a test project derives it with an empty class, and it holds
+`ArturRios.Billing`'s `NullBillingProvider` to billing off. The kit
 also ships `ProgrammableHttpHandler`, `LogCapture`, `FixedClock` and `Sentinels`, the helpers a
 provider's stub and tests are built on. The [System Requirements
 Document](docs/requirements/System%20Requirements%20Document.md) lists the whole public API.
@@ -143,13 +147,13 @@ request is opened.
 |---|---|---|---|---|
 | [M-01 — Foundation](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/104) | The repository, solution, test project, CI scripts, `yggdrasil.yml` and documentation site (IR-01 to IR-12). | — | 1 | 1 / 1 closed |
 | [M-02 — Plugging in](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/105) | A provider's test project can plug in — fixture, stub, signer and capability declaration — on the kit's helpers. | M-01 | 2 | 2 / 2 closed |
-| [M-03 — Operation checks](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/106) | The kit checks a provider's results, checkouts, subscription operations, portal and prices. | M-01, M-02 | 4 | 0 / 4 closed |
-| [M-04 — Webhook and security checks](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/107) | The kit checks webhook reading, the reference proof, and that no id or secret is logged. | M-01, M-02 | 3 | 0 / 3 closed |
-| [M-05 — Settings and billing off](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/108) | The kit checks settings and registration, and holds `NullBillingProvider` to billing off. | M-01, M-02 | 2 | 0 / 2 closed |
+| [M-03 — Operation checks](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/106) | The kit checks a provider's results, checkouts, subscription operations, portal and prices. | M-01, M-02 | 4 | 4 / 4 closed |
+| [M-04 — Webhook and security checks](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/107) | The kit checks webhook reading, the reference proof, and that no id or secret is logged. | M-01, M-02 | 3 | 3 / 3 closed |
+| [M-05 — Settings and billing off](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/108) | The kit checks settings and registration, and holds `NullBillingProvider` to billing off. | M-01, M-02 | 2 | 2 / 2 closed |
 | [M-06 — Gateway checks](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/milestone/132) | A gateway package's test project can plug in and is held to the gateway contract, and a billing engine's tests can use `FakePaymentGateway`. | M-01, M-02 | 4 | 4 / 4 closed |
 
-The counts are as of when the milestones were created. The milestone pages on Forgejo are the live
-view.
+The counts are as of the last use case of the backlog, UC-10. The milestone pages on Forgejo are the
+live view.
 
 ## Backlog
 
@@ -188,7 +192,7 @@ view.
 | Issue | Work | Spec | Status |
 |---|---|---|---|
 | [#11](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/11) | UC-08 — Check settings and registration | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | done |
-| [#12](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/12) | UC-10 — Check billing off | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+| [#12](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/12) | UC-10 — Check billing off | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | done |
 
 ### M-06 — Gateway checks
 

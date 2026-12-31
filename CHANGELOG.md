@@ -157,6 +157,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   whatever its package's registration throws come through `Register`, and to be registered more than once in a
   check, each time on a fixture of its own. The suite never expects a setting the fixture does not name as required
   to fail a registration, and nothing of a setting's form: a package that takes any value passes.
+- `BillingOffConformance`, the billing-off suite (UC-10, FR-NB-01 to FR-NB-03). It is concrete and needs no
+  fixture: a test project derives it with an empty class (`public sealed class BillingOff : BillingOffConformance;`)
+  and inherits two checks of `ArturRios.Billing`'s `NullBillingProvider`. Each check registers billing off afresh
+  with the library's own `AddNullBilling()`, from no setting, and resolves the `IBillingProvider` an app would be
+  given. Every operation answers Unavailable, called with ids, keys and a reference made for the check and a
+  subscription checkout for the catalog plan; and every webhook reads Invalid: with no header and with a signature
+  header of the kit's own, each with an empty body, an event's body and a body that is no document. A failure names
+  core BR-25 and the operation, or `ReadWebhook`, a call that throws included, and core BR-25 too when billing off
+  cannot be registered or registers no provider. The checks are held to what the checks of the provider suites are:
+  the stubs-only rule (the kit's BR-20: billing off has no stub, so a request it sends through an
+  `IHttpClientFactory` client fails the check) and, once their body has passed, the logging check (the kit's BR-16),
+  for the ids, keys and reference the check gave and the webhook bodies it sent.
+- The billing-off suite adds no member to `IBillingProviderStub` or `IBillingProviderFixture`, and nothing changes
+  for a provider package: the suite is about the library's own null provider.
 
 ### Upgrading from 0.4.x
 
