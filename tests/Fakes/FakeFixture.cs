@@ -87,6 +87,18 @@ public class FakeFixture : IBillingProviderFixture
         SupportedStyles, settings.WebhookSecret, AcceptedTolerance, ProviderProofOptions(proofOptions));
 
     /// <summary>
+    /// Registers the fake package's billing off, <see cref="FakeBillingOffProvider"/>, which keeps billing off's rule
+    /// (core BR-25) unless <see cref="Breaks"/> names one it breaks: what the billing-off suite's own tests register
+    /// in place of the library's <see cref="NullBillingProvider"/>. It reads no setting.
+    /// </summary>
+    public virtual void RegisterBillingOff(IServiceCollection services) =>
+        services.AddSingleton<IBillingProvider>(provider => BillingOff(provider));
+
+    /// <summary>The fake package's billing off, built with the services it is resolved from.</summary>
+    protected IBillingProvider BillingOff(IServiceProvider services, HttpClient? api = null) =>
+        new FakeBillingOffProvider(services.GetRequiredService<ILogger<FakeBillingOffProvider>>(), Breaks, api: api);
+
+    /// <summary>
     /// The reference proof options the stub is told to go by: the ones the kit registers the provider with, for the
     /// conforming fixture.
     /// </summary>
