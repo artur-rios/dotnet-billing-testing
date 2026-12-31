@@ -10,8 +10,9 @@ public sealed class CheckContext
 {
     internal CheckContext(IBillingProviderFixture fixture, IBillingProvider provider, FixedClock clock, LogCapture logs,
         string prefix, IReadOnlyDictionary<string, string> settings, IServiceProvider services,
-        ReferenceProofOptions? proofOptions = null)
+        ReferenceProofOptions? proofOptions = null, IReadOnlyCollection<string>? settingsRead = null)
     {
+        SettingsRead = settingsRead ?? [];
         Fixture = fixture;
         Provider = provider;
         Clock = clock;
@@ -65,6 +66,12 @@ public sealed class CheckContext
 
     /// <summary>The reference proof options the fixture was registered with: the library's defaults unless the check says.</summary>
     internal ReferenceProofOptions ProofOptions { get; }
+
+    /// <summary>
+    /// The full name of every setting the provider under test has asked for, at its registration and since, in the
+    /// order it asked: what the settings suite holds to the kit prefix (core BR-23).
+    /// </summary>
+    internal IReadOnlyCollection<string> SettingsRead { get; }
 
     /// <summary>What the check's log lines are held to once the check has passed (the kit's BR-16).</summary>
     internal LogAudit Audit { get; }

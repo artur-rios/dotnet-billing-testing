@@ -17,9 +17,10 @@ against instead of a payment company.
 > `CheckoutConformance<TFixture>`, the subscription checks, `SubscriptionConformance<TFixture>`, and the
 > portal and price checks, `PortalAndPriceConformance<TFixture>`. So are the webhook and security checks (M-04):
 > the webhook reading checks, `WebhookConformance<TFixture>`, the reference proof checks,
-> `ReferenceProofConformance<TFixture>`, and the logging check, which is no suite of its own: every check of these
-> six suites ends with it, and fails when the provider logged an id, a reference, a key, a secret or a body the kit
-> used. The settings and billing-off checks (M-05) are not yet (see [Roadmap](#roadmap)).
+> `ReferenceProofConformance<TFixture>`, and the logging check, which is no suite of its own: every check of every
+> provider suite ends with it, and fails when the provider logged an id, a reference, a key, a secret or a body the
+> kit used. Of the settings and billing-off checks (M-05), the settings and registration checks,
+> `SettingsConformance<TFixture>`, are built too; the billing-off check is not yet (see [Roadmap](#roadmap)).
 
 ## What it does
 
@@ -186,7 +187,7 @@ view.
 
 | Issue | Work | Spec | Status |
 |---|---|---|---|
-| [#11](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/11) | UC-08 — Check settings and registration | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
+| [#11](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/11) | UC-08 — Check settings and registration | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | done |
 | [#12](https://git.techcraftsmen.net/artur-rios/dotnet-billing-testing/issues/12) | UC-10 — Check billing off | [Use Case Specification](docs/requirements/Use%20Case%20Specification%20Document.md) | open |
 
 ### M-06 — Gateway checks

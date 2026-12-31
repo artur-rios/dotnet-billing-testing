@@ -47,6 +47,12 @@ internal static class ProviderRules
 
     public const string Price = "Core BR-22 (price)";
 
+    public const string SettingsPrefix = "Core BR-23 (settings prefix)";
+
+    public const string Setting = "Core BR-24 (missing or wrong setting)";
+
+    public const string Name = "Core BR-26 (provider name)";
+
     public const string PriceCurrencies = "Core BR-42 (price currencies)";
 
     public const string IdempotencyKey = "Core BR-47 (idempotency key)";

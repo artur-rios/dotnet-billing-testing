@@ -5,7 +5,8 @@ namespace ArturRios.Billing.Testing;
 /// <summary>
 /// What a provider supplies to be checked: how to register its provider under test, the settings that map the
 /// conformance catalog to its ids, its webhook secret, its stub, its signer and its capability declaration. The kit
-/// creates a fresh fixture, with its parameterless constructor, for every check.
+/// creates a fresh fixture, with its parameterless constructor, for every check, and for every registration the
+/// settings suite makes besides a check's own.
 /// </summary>
 /// <remarks>
 /// A provider that runs under more than one configuration writes one fixture per configuration, and derives each suite
@@ -44,6 +45,11 @@ public interface IBillingProviderFixture
     /// Registers the provider under test, as an <see cref="IBillingProvider"/>, reading its settings under
     /// <paramref name="prefix"/> and routing every request it makes to <see cref="Stub"/>.
     /// </summary>
+    /// <remarks>
+    /// The settings suite also calls it, on fixtures made for it, with a <paramref name="read"/> that leaves a setting
+    /// out, gives it another value, or knows the settings only by their names without the prefix: whatever the
+    /// package's registration throws then must come through, since that failure is what the suite reads.
+    /// </remarks>
     /// <param name="services">The service collection to register into.</param>
     /// <param name="read">Reads a setting by its full name; null when it is not set.</param>
     /// <param name="prefix">The kit prefix to read the settings under.</param>
@@ -71,4 +77,19 @@ public interface IBillingProviderFixture
     /// <param name="catalog">The catalog whose codes the settings map.</param>
     /// <returns>The settings, by full name.</returns>
     IReadOnlyDictionary<string, string> Settings(string prefix, ConformanceCatalog catalog);
+
+    /// <summary>
+    /// The full names, under <paramref name="prefix"/>, of the settings among <see cref="Settings"/> that the provider
+    /// cannot be registered without: at least one.
+    /// </summary>
+    /// <remarks>
+    /// The kit cannot tell a setting the provider requires from one it does without or has a default for (a coupon
+    /// map, an address to return to), so the fixture names the required ones. The settings suite registers the
+    /// provider once for each, from every setting but that one, and the registration must fail, naming the setting
+    /// in full and showing no setting's value (core BR-24). A fixture that names none, or names a setting its
+    /// <see cref="Settings"/> do not hold, fails that check.
+    /// </remarks>
+    /// <param name="prefix">The kit prefix the settings are under.</param>
+    /// <returns>The names, each a key of <see cref="Settings"/> for the same prefix.</returns>
+    IReadOnlyCollection<string> RequiredSettings(string prefix);
 }

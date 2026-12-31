@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Xunit;
 
 namespace ArturRios.Billing.Testing;
@@ -52,24 +53,33 @@ public abstract class ConformanceSuite<TFixture> where TFixture : IBillingProvid
     private protected async Task CheckAsync(Func<CheckContext, Task> check, ReferenceProofOptions proofOptions)
     {
         ArgumentNullException.ThrowIfNull(check);
+        await RunAsync((context, _) => check(context), proofOptions);
+    }
+
+    // The same check, which also registers the provider under test again itself, from settings it changes: the
+    // settings suite's, to see a registration fail (core BR-23 and BR-24).
+    private protected Task CheckRegistrationsAsync(Func<CheckContext, ProviderRegistrar, Task> check) =>
+        RunAsync(check, ReferenceProofOptions.Default);
+
+    private static async Task RunAsync(Func<CheckContext, ProviderRegistrar, Task> check,
+        ReferenceProofOptions proofOptions)
+    {
         var fixture = new TFixture();
         CheckLifecycle.Validate(fixture.Capabilities?.Validate(), KitRules.CapabilityDeclaration);
 
         var lifecycle = new CheckLifecycle();
         var settings = CheckLifecycle.Copy(fixture.Settings(lifecycle.Prefix, ConformanceCatalog.Default));
-        await using var services = lifecycle.Build(collection => fixture.Register(collection,
-            name => settings.GetValueOrDefault(name), lifecycle.Prefix, proofOptions),
-            KitRules.Registration);
-        var context = new CheckContext(fixture, CheckLifecycle.Resolve<IBillingProvider>(services, KitRules.Registration),
-            lifecycle.Clock, lifecycle.Logs, lifecycle.Prefix, settings, services, proofOptions);
-        context.Audit.Watch("the fixture's webhook secret", fixture.WebhookSecret);
-        foreach (var setting in settings.Where(setting => LogAudit.NamesASecret(setting.Key))
-                     .OrderBy(setting => setting.Key, StringComparer.Ordinal))
+        var read = new ConcurrentQueue<string>();
+        await using var services = lifecycle.Build(collection => fixture.Register(collection, name =>
         {
-            context.Audit.Watch($"the value of the setting {setting.Key}", setting.Value);
-        }
-
-        await lifecycle.RunAsync(() => check(context), context.Audit.Verify);
+            read.Enqueue(name);
+            return settings.GetValueOrDefault(name);
+        }, lifecycle.Prefix, proofOptions), KitRules.Registration);
+        var context = new CheckContext(fixture, CheckLifecycle.Resolve<IBillingProvider>(services, KitRules.Registration),
+            lifecycle.Clock, lifecycle.Logs, lifecycle.Prefix, settings, services, proofOptions, read);
+        ProviderRegistrar.Watch(context.Audit, fixture, settings);
+        var registrar = new ProviderRegistrar(context, lifecycle, () => new TFixture());
+        await lifecycle.RunAsync(() => check(context, registrar), context.Audit.Verify);
     }
 
     /// <summary>Fails the check, naming the rule it enforces, what it expected and what happened.</summary>

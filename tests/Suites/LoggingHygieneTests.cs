@@ -39,7 +39,8 @@ public class LoggingHygieneTests
         ["Subscription"] = typeof(SubscriptionConformanceOver<>),
         ["PortalAndPrice"] = typeof(PortalAndPriceConformanceOver<>),
         ["Webhook"] = typeof(WebhookConformanceOver<>),
-        ["ReferenceProof"] = typeof(ReferenceProofConformanceOver<>)
+        ["ReferenceProof"] = typeof(ReferenceProofConformanceOver<>),
+        ["Settings"] = typeof(SettingsConformanceOver<>)
     };
 
     // AF-01, a check for each kind of value, each place of a line and each operation: the suite, the check, and what
@@ -90,6 +91,14 @@ public class LoggingHygieneTests
         { nameof(LogsItsWebhookSecretFixture), "Subscription", "EveryDeclaredSubscriptionStatusMapsToItsDeclaredState", "Debug" + ByTheFake + "during ReadWebhook carries the fixture's webhook secret in its message" },
         { nameof(LogsItsApiKeyWhenBuiltFixture), "PortalAndPrice", "EveryPriceComesBackInTheContractsShape", "Information" + ByTheFake + "while the provider was registered carries the value of the setting KIT_" },
         { nameof(LogsItsApiKeyWhenBuiltFixture), "Webhook", "ReadingAWebhookNeverThrows", "_API_KEY in its message" },
+        { nameof(LogsItsApiKeyWhenBuiltFixture), "Settings", "RegistrationMakesNoStubCall", "Information" + ByTheFake + "while the provider was registered carries the value of the setting KIT_" },
+
+        // A secret of the fixture's, or one the kit gave, logged while a registration the settings suite makes is refused
+        { nameof(LogsItsApiKeyWhenItRefusesToStartFixture), "Settings", "AMissingRequiredSettingFailsRegistrationNamingIt", "Error" + ByTheFake + "during registration without the setting KIT_" },
+        { nameof(LogsItsApiKeyWhenItRefusesToStartFixture), "Settings", "AMissingRequiredSettingFailsRegistrationNamingIt", "_WEBHOOK_SECRET carries the value of the setting KIT_" },
+        { nameof(LogsItsApiKeyWhenItRefusesToStartFixture), "Settings", "NoRegistrationFailureShowsASettingsValue", "_API_KEY in its message" },
+        { nameof(LogsTheWebhookSecretItRefusesFixture), "Settings", "NoRegistrationFailureShowsASettingsValue", "Error" + ByTheFake + "during registration with a value of the kit's own for the setting KIT_" },
+        { nameof(LogsTheWebhookSecretItRefusesFixture), "Settings", "NoRegistrationFailureShowsASettingsValue", "_WEBHOOK_SECRET carries a secret in its message" },
 
         // A body: an event's, and one that is no event
         { nameof(LogsWebhookBodiesFixture), "Webhook", "AWebhookSignedAtNowReadsAsAnEvent", "Debug" + ByTheFake + "during ReadWebhook carries a webhook body the kit sent in its message" },
@@ -137,7 +146,9 @@ public class LoggingHygieneTests
         typeof(LogsUnreadableBodiesFixture),
         typeof(LogsTheSubscriptionsOfEventsFixture),
         typeof(LogsTheReferencesOfEventsFixture),
-        typeof(LogsItsApiKeyWhenBuiltFixture)
+        typeof(LogsItsApiKeyWhenBuiltFixture),
+        typeof(LogsItsApiKeyWhenItRefusesToStartFixture),
+        typeof(LogsTheWebhookSecretItRefusesFixture)
     ];
 
     public static TheoryData<string, string, string> LeakingProviderChecks => Checks(Leaking);
@@ -183,7 +194,8 @@ public class LoggingHygieneTests
             }
         }
 
-        // Then: the checks that only read webhooks or prices, and the two the fake's declaration makes moot
+        // Then: the checks that only read webhooks or prices, the two the fake's declaration makes moot, and the
+        // settings suite's, which register the provider and call no operation
         Assert.Equal(
         [
             "Checkout.AnEmbeddedCheckoutReturnsASessionWithAUrlOrAClientSecret",
@@ -209,9 +221,14 @@ public class LoggingHygieneTests
             "ReferenceProof.AnEventWithAProofMadeUnderAnotherSecretReportsNoReference",
             "ReferenceProof.AnEventWithAProofOfAnotherReferenceReportsNoReference",
             "ReferenceProof.AnEventWithAValidProofReportsItsReference",
-            "ReferenceProof.AnEventWithoutAProofReportsNoReference"
+            "ReferenceProof.AnEventWithoutAProofReportsNoReference",
+            "Settings.AMissingRequiredSettingFailsRegistrationNamingIt",
+            "Settings.NoRegistrationFailureShowsASettingsValue",
+            "Settings.RegistrationMakesNoStubCall",
+            "Settings.SettingsAreReadUnderTheKitPrefix",
+            "Settings.TheProvidersNameIsALowercasePathSegment"
         ], passed);
-        Assert.Equal(56, EveryCheck().Count());
+        Assert.Equal(61, EveryCheck().Count());
     }
 
     private static readonly Type[] Conforming =

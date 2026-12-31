@@ -13,6 +13,8 @@ internal static class KitRules
 
     public const string PortalSession = "Kit FR-PP-01 (portal session)";
 
+    public const string NoCallAtRegistration = "Kit FR-ST-04 (no call at registration)";
+
     public const string Logging = "Kit BR-16 (the contract's logging prohibition)";
 
     public const string StubsOnly = "Kit BR-20 (stubs only)";
