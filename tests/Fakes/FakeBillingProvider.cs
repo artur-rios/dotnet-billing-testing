@@ -6,7 +6,10 @@ namespace ArturRios.Billing.Testing.Tests.Fakes;
 /// A provider that keeps the contract, served by <see cref="FakeStub"/>: a client error is Rejected with its code
 /// (Unavailable when it refuses the read of a subscription), a server error, timeout, network failure or answer that is
 /// not what was asked is Unavailable, a missing or over-long idempotency key is refused before any call, a key reaches
-/// the stub unchanged, and nothing throws. Given a <see cref="ProviderBreaks"/>, it breaks exactly that rule.
+/// the stub unchanged, and nothing throws. A checkout request is checked with the library before any call, opens in
+/// the styles the fake supports and passes the customer's email; a checkout is read and canceled by the status the
+/// stub reports, of the three the fake's API documents: <c>open</c>, <c>complete</c> and <c>expired</c>. Given a
+/// <see cref="ProviderBreaks"/>, it breaks exactly that rule.
 /// When given an API client, reading prices also calls it, as a provider whose requests go over HTTP does.
 /// </summary>
 public sealed class FakeBillingProvider(
@@ -15,31 +18,34 @@ public sealed class FakeBillingProvider(
     PlanMap plans,
     ILogger<FakeBillingProvider> logger,
     HttpClient? api = null,
-    ProviderBreaks breaks = ProviderBreaks.Nothing) : IBillingProvider
+    ProviderBreaks breaks = ProviderBreaks.Nothing,
+    CouponMap? coupons = null,
+    IReadOnlyCollection<CheckoutStyles>? styles = null) : IBillingProvider
 {
-    /// <summary>The expiry of every checkout the fake cannot cancel.</summary>
+    /// <summary>The expiry of every checkout the fake cannot cancel, when the stub reports none.</summary>
     public static readonly DateTimeOffset CheckoutExpiry = new(2026, 1, 16, 12, 0, 0, TimeSpan.Zero);
+
+    private readonly CouponMap _coupons = coupons ?? CouponMap.Empty;
+    private readonly IReadOnlyCollection<CheckoutStyles> _styles = styles ?? [CheckoutStyles.Hosted];
 
     public string Name => name;
 
+    private bool CannotCancel => breaks is ProviderBreaks.CannotCancelCheckout
+        or ProviderBreaks.CannotCancelAndInventsTheExpiry or ProviderBreaks.CannotCancelWhateverTheStatus;
+
     public Task<BillingResult<CheckoutSession>> CreateCheckoutAsync(CheckoutRequest request, string idempotencyKey,
         CancellationToken cancellationToken) =>
-        Task.FromResult(ServeKeyed(new StubCall(ProviderOperations.CreateCheckout), idempotencyKey,
-            _ => CheckoutSession.Hosted("cs_fake", new Uri("https://checkout.fake.invalid/cs_fake"))));
+        Task.FromResult(ServeKeyed(new StubCall(ProviderOperations.CreateCheckout) { CustomerEmail = Email(request) },
+            idempotencyKey, _ => Session(request.Style), refusal: Refusal(request)));
 
     public Task<BillingResult<CheckoutStatus>> GetCheckoutStateAsync(string checkoutId,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Serve(new StubCall(ProviderOperations.GetCheckoutState),
-            answer => new CheckoutStatus(CheckoutStates.Open, answer.RawStatus ?? "open")));
+        Task.FromResult(Serve(new StubCall(ProviderOperations.GetCheckoutState), Status));
 
     public Task<BillingResult<CheckoutCancellation>> CancelCheckoutAsync(string checkoutId, string idempotencyKey,
         CancellationToken cancellationToken) =>
-        Task.FromResult(ServeKeyed(new StubCall(ProviderOperations.CancelCheckout), idempotencyKey,
-            answer => breaks == ProviderBreaks.CannotCancelCheckout
-                ? new CheckoutCancellation(CheckoutCancellationStates.NotCancelable,
-                    answer.ExpiresAt ?? CheckoutExpiry)
-                : new CheckoutCancellation(CheckoutCancellationStates.Canceled),
-            sendsKey: breaks != ProviderBreaks.CannotCancelCheckout));
+        Task.FromResult(ServeKeyed(new StubCall(ProviderOperations.CancelCheckout), idempotencyKey, Cancellation,
+            sendsKey: !CannotCancel));
 
     public Task<BillingResult<bool>> ChangePlanAsync(string subscriptionId, string planCode, BillingCycles cycle,
         string idempotencyKey, CancellationToken cancellationToken) =>
@@ -97,10 +103,118 @@ public sealed class FakeBillingProvider(
 
     private bool Changed() => breaks != ProviderBreaks.AnswersFalseToChanges;
 
+    // The statuses the fake's API documents for a checkout; null for any other.
+    private static CheckoutStates? Documented(string rawStatus) => rawStatus switch
+    {
+        "open" => CheckoutStates.Open,
+        "complete" => CheckoutStates.Paid,
+        "expired" => CheckoutStates.Expired,
+        _ => null
+    };
+
+    // The library's refusal of a checkout request, if any: the reference, the quantity, the plan or product code, the
+    // coupon code, the style and the customer's email, in the library's order.
+    private string? Refusal(CheckoutRequest request)
+    {
+        var asked = breaks switch
+        {
+            ProviderBreaks.IgnoresUnknownCoupons => request with { CouponCode = null },
+            ProviderBreaks.AcceptsA201CharacterReference
+                when request.Reference.Length == CheckoutRequestValidator.MaxReferenceLength + 1 =>
+                request with { Reference = "fits" },
+            ProviderBreaks.AcceptsAQuantityOfZero when request.Quantity == 0 => request with { Quantity = 1 },
+            ProviderBreaks.SkipsEmailValidation => request with { CustomerEmail = null },
+            _ => request
+        };
+        var code = CheckoutRequestValidator.Validate(asked, plans, _coupons, _styles);
+        return (breaks, code) switch
+        {
+            (ProviderBreaks.RefusesEveryEmail, null) when request.CustomerEmail is not null =>
+                BillingErrorCodes.EmailInvalid,
+            (_, null) => null,
+            (ProviderBreaks.SellsUnmappedCodes, BillingErrorCodes.UnknownPlan or BillingErrorCodes.UnknownProduct) =>
+                null,
+            (ProviderBreaks.ReportsAnUnknownProductAsAnUnknownPlan, BillingErrorCodes.UnknownProduct) =>
+                BillingErrorCodes.UnknownPlan,
+            (ProviderBreaks.RefusesWithItsOwnCodes, _) => "fake_invalid_request",
+            _ => code
+        };
+    }
+
+    // The email the provider's API sees: the customer's, when the request names no customer id (core BR-48).
+    private string? Email(CheckoutRequest request) => (request.CustomerId, breaks) switch
+    {
+        (not null, _) or (_, ProviderBreaks.DropsTheCustomerEmail) => null,
+        (_, ProviderBreaks.SendsAnotherEmail) => "someone-else@fake.invalid",
+        _ => request.CustomerEmail
+    };
+
+    // What the style needs: an address for a hosted checkout, a client secret (or an address) for an embedded one.
+    private CheckoutSession Session(CheckoutStyles style) => (style, breaks) switch
+    {
+        (CheckoutStyles.Hosted, not ProviderBreaks.OpensHostedCheckoutsWithoutAUrl) =>
+            CheckoutSession.Hosted("cs_fake", new Uri("https://checkout.fake.invalid/cs_fake")),
+        (_, ProviderBreaks.EmbedsWithAUrl) =>
+            CheckoutSession.Embedded("cs_fake", new Uri("https://checkout.fake.invalid/embed/cs_fake")),
+        _ => CheckoutSession.Embedded("cs_fake", clientSecret: "cs_fake_secret")
+    };
+
+    // A checkout's state, by the status the stub reports: open unless it reports one, and Unavailable for a status the
+    // fake's API does not document (core BR-15).
+    private BillingResult<CheckoutStatus> Status(StubAnswer answer)
+    {
+        var rawStatus = answer.RawStatus ?? "open";
+        return (Documented(rawStatus), breaks) switch
+        {
+            (null, ProviderBreaks.GuessesUndocumentedStatuses) => Read(CheckoutStates.Open, rawStatus),
+            (null, ProviderBreaks.RejectsUndocumentedStatuses) =>
+                BillingResult<CheckoutStatus>.Rejected("fake_unknown_status"),
+            (null, ProviderBreaks.ThrowsOnUndocumentedStatuses) =>
+                throw new InvalidOperationException("The fake provider does not know this checkout status."),
+            (null, _) => BillingResult<CheckoutStatus>.Unavailable(),
+            (_, ProviderBreaks.ReadsEveryCheckoutAsOpen) => Read(CheckoutStates.Open, rawStatus),
+            ({ } state, ProviderBreaks.NormalizesRawStatuses) => Read(state, rawStatus.ToUpperInvariant()),
+            ({ } state, _) => Read(state, rawStatus)
+        };
+
+        static BillingResult<CheckoutStatus> Read(CheckoutStates state, string rawStatus) =>
+            BillingResult<CheckoutStatus>.Ok(new CheckoutStatus(state, rawStatus));
+    }
+
+    // How a cancel ends, by the status the stub reports: an expired or a paid checkout says so, and an open one is
+    // canceled, or stays payable until the expiry the stub reports when the fake cannot cancel (core BR-14).
+    private BillingResult<CheckoutCancellation> Cancellation(StubAnswer answer)
+    {
+        var state = Documented(answer.RawStatus ?? "open");
+        var ended = (state, breaks) switch
+        {
+            (null, _) => (CheckoutCancellationStates?)null,
+            (_, ProviderBreaks.CannotCancelWhateverTheStatus) => CheckoutCancellationStates.NotCancelable,
+            (CheckoutStates.Expired, not ProviderBreaks.CancelsExpiredCheckouts) =>
+                CheckoutCancellationStates.AlreadyExpired,
+            (CheckoutStates.Paid, not ProviderBreaks.CancelsPaidCheckouts) => CheckoutCancellationStates.AlreadyPaid,
+            _ => CannotCancel ? CheckoutCancellationStates.NotCancelable : CheckoutCancellationStates.Canceled
+        };
+        return ended switch
+        {
+            null => BillingResult<CheckoutCancellation>.Unavailable(),
+            CheckoutCancellationStates.NotCancelable => BillingResult<CheckoutCancellation>.Ok(new CheckoutCancellation(
+                CheckoutCancellationStates.NotCancelable,
+                breaks == ProviderBreaks.CannotCancelAndInventsTheExpiry
+                    ? CheckoutExpiry.AddHours(1)
+                    : answer.ExpiresAt ?? CheckoutExpiry)),
+            _ => BillingResult<CheckoutCancellation>.Ok(new CheckoutCancellation(ended.Value))
+        };
+    }
+
+    private BillingResult<T> ServeKeyed<T>(StubCall call, string idempotencyKey, Func<StubAnswer, T> ok,
+        bool sendsKey = true, string? refusal = null) =>
+        ServeKeyed(call, idempotencyKey, answer => BillingResult<T>.Ok(ok(answer)), sendsKey, refusal);
+
     // A creating or changing call: the key is checked before anything else, a request the library refuses never
     // reaches the stub, and the key is sent unchanged.
-    private BillingResult<T> ServeKeyed<T>(StubCall call, string idempotencyKey, Func<StubAnswer, T> ok,
-        bool sendsKey = true, string? refusal = null)
+    private BillingResult<T> ServeKeyed<T>(StubCall call, string idempotencyKey,
+        Func<StubAnswer, BillingResult<T>> ok, bool sendsKey = true, string? refusal = null)
     {
         var keyRefused = breaks switch
         {
@@ -120,6 +234,11 @@ public sealed class FakeBillingProvider(
 
         if (refusal is not null)
         {
+            if (breaks == ProviderBreaks.CallsBeforeRefusingRequests)
+            {
+                stub.Serve(call);
+            }
+
             return BillingResult<T>.Rejected(refusal);
         }
 
@@ -132,7 +251,10 @@ public sealed class FakeBillingProvider(
         return Serve(call with { IdempotencyKey = sent }, ok);
     }
 
-    private BillingResult<T> Serve<T>(StubCall call, Func<StubAnswer, T> ok)
+    private BillingResult<T> Serve<T>(StubCall call, Func<StubAnswer, T> ok) =>
+        Serve(call, answer => BillingResult<T>.Ok(ok(answer)));
+
+    private BillingResult<T> Serve<T>(StubCall call, Func<StubAnswer, BillingResult<T>> ok)
     {
         logger.LogDebug("Serving {Operation}", call.Operation);
         var answer = stub.Serve(call);
@@ -142,7 +264,7 @@ public sealed class FakeBillingProvider(
             {
                 ProviderBreaks.OkWithoutValue => BillingResult<T>.Ok(default!),
                 ProviderBreaks.OkAsUnavailable => BillingResult<T>.Unavailable(),
-                _ => BillingResult<T>.Ok(ok(answer))
+                _ => ok(answer)
             },
             StubAnswerKinds.ClientError => Refused(call.Operation, answer, ok),
             StubAnswerKinds.ServerError when breaks == ProviderBreaks.ThrowsOnServerError =>
@@ -158,22 +280,22 @@ public sealed class FakeBillingProvider(
                 BillingResult<T>.Rejected("fake_unreachable"),
             StubAnswerKinds.NotWhatWasAsked when breaks == ProviderBreaks.ThrowsOnUnexpectedAnswer =>
                 throw new FormatException("The fake provider could not read its API's answer."),
-            StubAnswerKinds.NotWhatWasAsked when breaks == ProviderBreaks.UnexpectedAnswerAsOk =>
-                BillingResult<T>.Ok(ok(answer)),
+            StubAnswerKinds.NotWhatWasAsked when breaks == ProviderBreaks.UnexpectedAnswerAsOk => ok(answer),
             _ => BillingResult<T>.Unavailable()
         };
     }
 
     // A refusal is the provider's word on the request, except on the read of a subscription: one that cannot be read
     // is never reported as refused or canceled (core BR-13).
-    private BillingResult<T> Refused<T>(ProviderOperations operation, StubAnswer answer, Func<StubAnswer, T> ok)
+    private BillingResult<T> Refused<T>(ProviderOperations operation, StubAnswer answer,
+        Func<StubAnswer, BillingResult<T>> ok)
     {
         if (operation == ProviderOperations.GetSubscriptionState)
         {
             return breaks switch
             {
                 ProviderBreaks.RejectsUnreadableSubscription => BillingResult<T>.Rejected(answer.ErrorCode),
-                ProviderBreaks.ReadsRefusedSubscriptionAsOk => BillingResult<T>.Ok(ok(answer)),
+                ProviderBreaks.ReadsRefusedSubscriptionAsOk => ok(answer),
                 _ => BillingResult<T>.Unavailable()
             };
         }

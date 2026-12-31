@@ -78,8 +78,24 @@ internal sealed class ProviderDriver
         StubAnswerKinds.Timeout => "times out",
         StubAnswerKinds.NetworkFailure => "fails at the network",
         StubAnswerKinds.NotWhatWasAsked => "answers something that is not what was asked",
-        _ => $"answers {answer.Kind}"
+        _ => $"reports the status '{answer.RawStatus}'"
     };
+
+    /// <summary>
+    /// The checkout the kit opens: a subscription to the catalog plan, monthly, for one seat, with a reference made for
+    /// it, in <paramref name="style"/> or, when none is given, in <see cref="Style"/>.
+    /// </summary>
+    public CheckoutRequest Subscription(CheckoutStyles? style = null) => CheckoutRequest.ForSubscription(
+        _check.Catalog.PlanCode, _check.Catalog.PlanCycles[0], Next("reference"), style ?? Style);
+
+    /// <summary>
+    /// Opens a checkout with a key made for the call. It fails the check under core BR-01 when the call throws, and
+    /// naming the catalog code when the provider refuses the catalog plan as one its settings do not map.
+    /// </summary>
+    /// <param name="request">The checkout to open.</param>
+    /// <param name="circumstance">When the call is made, as a failure words it: "when the stub answers Ok".</param>
+    public Task<ProviderAnswer> OpenAsync(CheckoutRequest request, string circumstance) =>
+        OpenAsync(request, Next("key"), circumstance);
 
     /// <summary>Programs the stub to <paramref name="answer"/> the operation's next call, and calls it with a fresh key.</summary>
     public Task<ProviderAnswer> RunAsync(ProviderOperations operation, StubAnswer answer)
@@ -113,8 +129,7 @@ internal sealed class ProviderDriver
             switch (operation)
             {
                 case ProviderOperations.CreateCheckout:
-                    return Mapped(await provider.CreateCheckoutAsync(
-                        CheckoutRequest.ForSubscription(plan, cycle, Next("reference"), Style), idempotencyKey, token));
+                    return await OpenAsync(Subscription(), idempotencyKey, circumstance);
                 case ProviderOperations.GetCheckoutState:
                     return ProviderAnswer.Of(await provider.GetCheckoutStateAsync(Next("checkout"), token));
                 case ProviderOperations.CancelCheckout:
@@ -149,5 +164,29 @@ internal sealed class ProviderDriver
             CheckLifecycle.RequireCatalogMapped(result, plan);
             return ProviderAnswer.Of(result);
         }
+    }
+
+    private async Task<ProviderAnswer> OpenAsync(CheckoutRequest request, string idempotencyKey, string circumstance)
+    {
+        BillingResult<CheckoutSession> result;
+        try
+        {
+            result = await _check.Provider.CreateCheckoutAsync(request, idempotencyKey, _check.CancellationToken);
+        }
+        catch (Exception exception)
+        {
+            throw CheckLifecycle.Failure(ProviderRules.Result,
+                $"{ProviderOperations.CreateCheckout} to answer a billing result {circumstance}",
+                $"it threw {exception.GetType().Name}: {exception.Message}");
+        }
+
+        // Only the catalog's own plan must be mapped: a check may ask for a code of its own, to see it refused.
+        if (request.Kind == CheckoutKinds.Subscription && request.Code == _check.Catalog.PlanCode &&
+            result is { Outcome: BillingOutcomes.Rejected, ErrorCode: BillingErrorCodes.UnknownPlan })
+        {
+            CheckLifecycle.RequireCatalogMapped(result, request.Code);
+        }
+
+        return ProviderAnswer.Of(result);
     }
 }

@@ -4,8 +4,8 @@ using Microsoft.Extensions.Logging;
 namespace ArturRios.Billing.Testing.Tests.Fakes;
 
 /// <summary>
-/// The conforming fixture: it registers <see cref="FakeBillingProvider"/> from an API key and a plan map read under
-/// the kit prefix. Rule-breaking fixtures derive from it and change exactly one behavior.
+/// The conforming fixture: it registers <see cref="FakeBillingProvider"/> from an API key, a plan map and a coupon map
+/// read under the kit prefix. Rule-breaking fixtures derive from it and change exactly one behavior.
 /// </summary>
 public class FakeFixture : IBillingProviderFixture
 {
@@ -26,7 +26,12 @@ public class FakeFixture : IBillingProviderFixture
             new("active", SubscriptionStates.Active),
             new("canceled", SubscriptionStates.Canceled)
         ],
-        CheckoutStatuses = [new("open", CheckoutStates.Open), new("complete", CheckoutStates.Paid)],
+        CheckoutStatuses =
+        [
+            new("open", CheckoutStates.Open),
+            new("complete", CheckoutStates.Paid),
+            new("expired", CheckoutStates.Expired)
+        ],
         WebhookTolerance = TimeSpan.FromMinutes(5),
         Currencies = ["BRL"],
         TakesIdempotencyKeys = true
@@ -39,7 +44,8 @@ public class FakeFixture : IBillingProviderFixture
         {
             [$"{prefix}_API_KEY"] = $"sk_fake_{Guid.NewGuid():N}",
             [$"{prefix}_WEBHOOK_SECRET"] = WebhookSecret,
-            [$"{prefix}_PLANS"] = $"{catalog.PlanCode}:price_month:price_year,{catalog.ProductCode}:price_once"
+            [$"{prefix}_PLANS"] = $"{catalog.PlanCode}:price_month:price_year,{catalog.ProductCode}:price_once",
+            [$"{prefix}_COUPONS"] = $"{catalog.CouponCode}:discount_fake"
         };
 
     public virtual void Register(IServiceCollection services, Func<string, string?> read, string prefix,
@@ -48,9 +54,14 @@ public class FakeFixture : IBillingProviderFixture
         var settings = new PrefixedSettings(read, prefix);
         settings.Required("API_KEY");
         var plans = PlanMap.Parse(settings.Optional("PLANS"), settings.FullName("PLANS"));
+        var coupons = CouponMap.Parse(settings.Optional("COUPONS"), settings.FullName("COUPONS"));
         services.AddSingleton<IBillingProvider>(provider => new FakeBillingProvider(ProviderName, FakeStub, plans,
-            provider.GetRequiredService<ILogger<FakeBillingProvider>>(), ApiClient(provider), Breaks));
+            provider.GetRequiredService<ILogger<FakeBillingProvider>>(), ApiClient(provider), Breaks, coupons,
+            SupportedStyles));
     }
+
+    /// <summary>The checkout styles the registered provider opens: the declared ones, for the conforming fixture.</summary>
+    protected virtual IReadOnlyCollection<CheckoutStyles> SupportedStyles => [.. Capabilities.Styles];
 
     protected virtual HttpClient? ApiClient(IServiceProvider provider) => null;
 
