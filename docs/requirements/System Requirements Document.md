@@ -365,7 +365,7 @@ The names below are the kit's public .NET API; the namespace is `ArturRios.Billi
 | --- | --- | --- |
 | `BillingResultConformance<TFixture>` | Checks of §3.2 for every operation. | FR-PL-01, FR-RS-01 – FR-RS-09 |
 | `CheckoutConformance<TFixture>` | Checks of §3.3. | FR-PL-01, FR-CK-01 – FR-CK-15 |
-| `SubscriptionConformance<TFixture>` | Checks of §3.4. | FR-PL-01, FR-SU-01 – FR-SU-09 |
+| `SubscriptionConformance<TFixture>` | Checks of §3.4. | FR-PL-01, FR-SU-01 – FR-SU-10 |
 | `PortalAndPriceConformance<TFixture>` | Checks of §3.5. | FR-PL-01, FR-PP-01 – FR-PP-03 |
 | `PaymentGatewayConformance<TFixture>` | Checks of §3.13 for a gateway package. | FR-GP-01, FR-GK-01 – FR-GK-21 |
 | `GatewayNotificationConformance<TFixture>` | Checks of §3.14 for a gateway package. | FR-GP-01, FR-GW-01 – FR-GW-07 |
@@ -383,7 +383,7 @@ The names below are the kit's public .NET API; the namespace is `ArturRios.Billi
 | `IBillingProviderStub` | `Answer(operation, StubAnswer)`; `Calls`; builders for neutral subscription, purchase and malformed event bodies. | FR-PL-03 |
 | `IWebhookSigner` | `Sign(body, at)` returning the signature headers; `SignatureHeaderName`. | FR-PL-04 |
 | `ProviderCapabilities` | The capability declaration record, with `Validate()`. | FR-PL-05, FR-PL-06 |
-| `StubAnswer`, `StubCall`, `ProviderOperations` | The neutral programming vocabulary. | FR-PL-03 |
+| `StubAnswer`, `StubCall`, `ProviderOperations`, `StubSubscriptionEvent` | The neutral programming vocabulary. | FR-PL-03 |
 | `ConformanceCatalog` | The catalog codes. | FR-PL-08 |
 | `IPaymentGatewayFixture` | `Register(services, read, prefix)`; `Settings(prefix)`; `Credentials`; `NotificationSecret`; `Stub`; `Signer`; `Capabilities`. Has a parameterless constructor. | FR-GP-02 |
 | `IPaymentGatewayStub` | `Answer(GatewayOperations, GatewayStubAnswer)`; `SetIssuerCountry(token, country)`; `Calls`; builders for a notification body of a given kind. | FR-GP-03, FR-GP-04 |

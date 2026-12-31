@@ -15,6 +15,10 @@ public sealed record StubCall(ProviderOperations Operation)
     public string? CustomerEmail { get; init; }
 
     /// <summary>The timing a subscription cancellation asked for.</summary>
+    /// <remarks>
+    /// The stub reports it on the <see cref="ProviderOperations.CancelSubscription"/> call, read from the request as
+    /// its provider's API takes it: at once, or at the end of the period. Null when the request does not say.
+    /// </remarks>
     public SubscriptionCancellationTimings? CancellationTiming { get; init; }
 
     /// <summary>The reference the provider sent, when the call carried one.</summary>

@@ -68,6 +68,237 @@ public class ProviderDriverTests
         Assert.Equal(text, described);
     }
 
+    private static readonly ProviderSubscription PastDue = new()
+    {
+        Id = "sub_secret_id",
+        State = SubscriptionStates.PastDue,
+        RawStatus = "past_due",
+        Quantity = 1
+    };
+
+    private static readonly (WebhookReading? Reading, string Text)[] ReadingCases =
+    [
+        (WebhookReading.Invalid.Instance, "Invalid"),
+        (WebhookReading.Unreadable.Instance, "Unreadable"),
+        (new WebhookReading.Event(new BillingProviderEvent("evt_1", "subscription.updated", ConformanceSuite<FakeFixture>.KitNow, PastDue)),
+            "a subscription in the state PastDue with the raw status 'past_due'"),
+        (new WebhookReading.Event(new BillingProviderEvent("evt_2", "invoice.paid", ConformanceSuite<FakeFixture>.KitNow)),
+            "an event about no subscription"),
+        (null, "no reading")
+    ];
+
+    public static TheoryData<int> ReadingCaseNumbers => [.. Enumerable.Range(0, ReadingCases.Length)];
+
+    [Theory]
+    [MemberData(nameof(ReadingCaseNumbers))]
+    public void GivenAWebhookReading_WhenItIsDescribed_ThenItSaysWhatWasReadAndNeverTheSubscriptionsId(int number)
+    {
+        // Given
+        var (reading, text) = ReadingCases[number];
+
+        // When
+        var described = ProviderDriver.Described(reading);
+
+        // Then
+        Assert.Equal(text, described);
+    }
+
+    [Fact]
+    public async Task GivenACheck_WhenTheDriverMakesAnEvent_ThenItIsAboutASubscriptionToTheCatalogPlanAtTheChecksTime()
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var driver = new ProviderDriver(Check(new FakeFixture(), services));
+
+        // When
+        var sent = driver.SubscriptionEvent("active");
+
+        // Then: monthly, with ids of its own, not scheduled to cancel
+        Assert.Equal(new StubSubscriptionEvent("kit_event_abcdef12_1", "kit_subscription_abcdef12_2", "active",
+            ConformanceSuite<FakeFixture>.KitNow)
+        { PlanCode = "kit-plan", Cycle = BillingCycles.Monthly }, sent);
+        Assert.Null(sent.CancelsAt);
+    }
+
+    [Fact]
+    public async Task GivenAnEventTheStubBuilds_WhenTheDriverSignsAndReadsIt_ThenTheProviderReadsItAtTheChecksTime()
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var driver = new ProviderDriver(Check(new FakeFixture(), services));
+        var sent = driver.SubscriptionEvent("trialing") with { PlanCode = "kit-plan", Cycle = BillingCycles.Yearly };
+
+        // When
+        var reading = driver.ReadSigned(sent, "for a signed subscription event");
+
+        // Then
+        var read = Assert.IsType<WebhookReading.Event>(reading).BillingEvent;
+        Assert.Equal((sent.EventId, "subscription.updated", sent.OccurredAt), (read.EventId, read.EventType, read.OccurredAt));
+        Assert.Equal(new ProviderSubscription
+        {
+            Id = sent.SubscriptionId,
+            State = SubscriptionStates.Trialing,
+            RawStatus = "trialing",
+            PlanCode = "kit-plan",
+            Cycle = BillingCycles.Yearly,
+            Quantity = 1
+        }, read.Subscription);
+    }
+
+    public static TheoryData<string, string> BodiesThatAreNoEvent => new()
+    {
+        { "a body that is not what the fake provider sends", "not json" },
+        { "an event with no id", "{\"Type\":\"subscription.updated\",\"Created\":1}" },
+        { "an event with no type", "{\"Id\":\"evt_1\",\"Created\":1}" },
+        { "an event whose subscription has no id", "{\"Id\":\"evt_1\",\"Type\":\"subscription.updated\",\"Created\":1,\"Subscription\":{\"Status\":\"active\",\"Price\":\"price_month\",\"Quantity\":1}}" }
+    };
+
+    [Theory]
+    [MemberData(nameof(BodiesThatAreNoEvent))]
+    public async Task GivenASignedBodyThatIsNoEvent_WhenTheDriverReadsIt_ThenTheFakeProviderReadsItUnreadable(
+        string what, string body)
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var driver = new ProviderDriver(Check(new FakeFixture(), services));
+
+        // When
+        var read = driver.ReadSigned(body, $"for {what}");
+
+        // Then
+        Assert.IsType<WebhookReading.Unreadable>(read);
+    }
+
+    [Fact]
+    public async Task GivenASignedEventAboutNoSubscription_WhenTheDriverReadsIt_ThenItIsAnEventWithNone()
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var driver = new ProviderDriver(Check(new FakeFixture(), services));
+
+        // When
+        var read = driver.ReadSigned("{\"Id\":\"evt_1\",\"Type\":\"invoice.paid\",\"Created\":1768478400}",
+            "for a signed event about no subscription");
+
+        // Then
+        Assert.Null(Assert.IsType<WebhookReading.Event>(read).BillingEvent.Subscription);
+    }
+
+    public static TheoryData<string, Func<FakeFixture, IReadOnlyDictionary<string, string>>> HeadersThatDoNotVerify =>
+        new()
+        {
+            { "no signature header", _ => new Dictionary<string, string>() },
+            { "a signature header that is not the fake provider's", _ => new Dictionary<string, string> { [FakeSigner.HeaderName] = "v1=00" } },
+            { "a signing time that is no number", _ => new Dictionary<string, string> { [FakeSigner.HeaderName] = "t=now,v1=00" } },
+            { "a signature under another secret", _ => new FakeSigner("whsec_another").Sign(EventBody, ConformanceSuite<FakeFixture>.KitNow) },
+            { "the signature of another body", fixture => fixture.Signer.Sign("another body", ConformanceSuite<FakeFixture>.KitNow) },
+            { "a signature a second older than the fake provider takes", fixture => fixture.Signer.Sign(EventBody, ConformanceSuite<FakeFixture>.KitNow - FakeBillingProvider.WebhookTolerance - TimeSpan.FromSeconds(1)) }
+        };
+
+    [Theory]
+    [MemberData(nameof(HeadersThatDoNotVerify))]
+    public async Task GivenHeadersThatDoNotVerify_WhenTheDriverReadsTheWebhook_ThenTheFakeProviderReadsItInvalid(
+        string what, Func<FakeFixture, IReadOnlyDictionary<string, string>> headers)
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var fixture = new FakeFixture();
+        var driver = new ProviderDriver(Check(fixture, services));
+
+        // When
+        var read = driver.Read(headers(fixture), EventBody, ConformanceSuite<FakeFixture>.KitNow, $"with {what}");
+
+        // Then
+        Assert.IsType<WebhookReading.Invalid>(read);
+    }
+
+    [Fact]
+    public async Task GivenAProviderWithNoWebhookSecret_WhenTheDriverReadsASignedEvent_ThenItIsInvalid()
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var fixture = new FakeFixture();
+        var driver = new ProviderDriver(Check(fixture, services, withSecret: false));
+
+        // When
+        var read = driver.ReadSigned(driver.SubscriptionEvent("active"), "for a signed subscription event");
+
+        // Then
+        Assert.IsType<WebhookReading.Invalid>(read);
+    }
+
+    [Fact]
+    public async Task GivenAProviderThatThrowsReadingAWebhook_WhenTheDriverReadsIt_ThenTheCheckFailsNamingCoreBr01AndReadWebhook()
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var driver = new ProviderDriver(Check(new FakeFixture(), services,
+            breaks: ProviderBreaks.ThrowsOnUndocumentedStatuses));
+
+        // When
+        var failure = Record.Exception(() =>
+            driver.ReadSigned(driver.SubscriptionEvent("mystery"), "for a signed subscription event"));
+
+        // Then
+        Assert.IsType<FailException>(failure);
+        Assert.Equal("Core BR-01 (billing result): expected ReadWebhook to answer a reading for a signed subscription " +
+                     "event, but it threw InvalidOperationException: The fake provider does not know this " +
+                     "subscription status..", failure.Message);
+    }
+
+    private static readonly (string What, string Answer, Func<ProviderDriver, Task<ProviderAnswer>> Call)[]
+        SubscriptionCalls =
+        [
+            ("a plan change to the catalog plan", "Ok with true",
+                driver => driver.ChangePlanAsync("kit-plan", BillingCycles.Yearly, "when the stub answers Ok")),
+            ("a plan change to a code of the check's own", "Rejected with billing.unknown_plan",
+                driver => driver.ChangePlanAsync("kit_plan_of_the_check", BillingCycles.Monthly, "when asked for an unmapped plan")),
+            ("a quantity change to two seats", "Ok with true",
+                driver => driver.ChangeQuantityAsync(2, "when the stub answers Ok")),
+            ("a quantity change to no seat", "Rejected with billing.quantity_invalid",
+                driver => driver.ChangeQuantityAsync(0, "when asked for a quantity of 0")),
+            ("a quantity change to a negative number of seats", "Rejected with billing.quantity_invalid",
+                driver => driver.ChangeQuantityAsync(-1, "when asked for a quantity of -1")),
+            ("a cancellation at the end of the period", "Ok with true",
+                driver => driver.CancelSubscriptionAsync(SubscriptionCancellationTimings.AtPeriodEnd, "when the stub answers Ok"))
+        ];
+
+    public static TheoryData<int> SubscriptionCallNumbers => [.. Enumerable.Range(0, SubscriptionCalls.Length)];
+
+    [Theory]
+    [MemberData(nameof(SubscriptionCallNumbers))]
+    public async Task GivenASubscriptionCallOfTheChecksOwn_WhenTheDriverMakesIt_ThenTheProvidersAnswerIsItsAnswer(
+        int number)
+    {
+        // Given
+        var (what, answer, call) = SubscriptionCalls[number];
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var driver = new ProviderDriver(Check(new FakeFixture(), services));
+
+        // When
+        var answered = await call(driver);
+
+        // Then
+        Assert.True(answer == answered.ToString(), $"{what} was answered {answered}");
+    }
+
+    [Fact]
+    public async Task GivenACancellationAtThePeriodsEnd_WhenTheDriverAsksForIt_ThenTheStubSeesThatTimingAndAKeyOfItsOwn()
+    {
+        // Given
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var fixture = new FakeFixture();
+        var driver = new ProviderDriver(Check(fixture, services));
+
+        // When
+        await driver.CancelSubscriptionAsync(SubscriptionCancellationTimings.AtPeriodEnd, "when the stub answers Ok");
+
+        // Then
+        var call = Assert.Single(fixture.Stub.Calls);
+        Assert.Equal((ProviderOperations.CancelSubscription, SubscriptionCancellationTimings.AtPeriodEnd,
+            "kit_key_abcdef12_2"), (call.Operation, call.CancellationTiming, call.IdempotencyKey));
+    }
+
     [Fact]
     public async Task GivenACheck_WhenTheDriverMakesValues_ThenEachIsUniqueAndCarriesTheChecksPrefix()
     {
@@ -184,11 +415,16 @@ public class ProviderDriverTests
 
     private static ProviderAnswer Answer<T>(BillingResult<T> result) => ProviderAnswer.Of(result);
 
+    private const string EventBody = "{\"Id\":\"evt_1\",\"Type\":\"invoice.paid\",\"Created\":1768478400}";
+
     private static CheckContext Check(FakeFixture fixture, IServiceProvider services,
-        string plans = "kit-plan:price_month:price_year") => new(fixture,
+        string plans = "kit-plan:price_month:price_year", ProviderBreaks breaks = ProviderBreaks.Nothing,
+        bool withSecret = true) => new(fixture,
         new FakeBillingProvider("fake", fixture.FakeStub, PlanMap.Parse(plans, "PLANS"),
-            NullLogger<FakeBillingProvider>.Instance), new FixedClock(ConformanceSuite<FakeFixture>.KitNow),
-        new LogCapture(), "KIT_ABCDEF12", new Dictionary<string, string>(), services);
+            NullLogger<FakeBillingProvider>.Instance, breaks: breaks,
+            webhookSecret: withSecret ? fixture.WebhookSecret : null),
+        new FixedClock(ConformanceSuite<FakeFixture>.KitNow), new LogCapture(), "KIT_ABCDEF12",
+        new Dictionary<string, string>(), services);
 
     private sealed class EmbeddedOnlyFixture : FakeFixture
     {

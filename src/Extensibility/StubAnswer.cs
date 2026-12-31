@@ -64,9 +64,9 @@ public sealed record StubAnswer
 
     /// <summary>Answer success, reporting a provider status and, optionally, an expiry or a scheduled cancellation.</summary>
     /// <remarks>
-    /// For a checkout, the status is the one of the checkout the operation's next call names, which the stub reports
-    /// exactly as given, documented by its provider or not: the kit also reports a status of its own making, to see
-    /// it answered Unavailable.
+    /// The status is the one of the checkout, or of the subscription, the operation's next call names, which the stub
+    /// reports exactly as given, documented by its provider or not: the kit also reports a status of its own making,
+    /// to see it answered Unavailable.
     /// </remarks>
     /// <param name="rawStatus">The provider status to report, as the provider writes it.</param>
     /// <param name="expiresAt">The expiry to report for a checkout.</param>

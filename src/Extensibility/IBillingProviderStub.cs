@@ -33,8 +33,24 @@ public interface IBillingProviderStub
     /// makes to cancel that checkout, the read of it included where the package reads before it cancels, and lets an
     /// open checkout be canceled where the provider can cancel one.
     /// </para>
+    /// <para>
+    /// A <see cref="StubAnswerKinds.Status"/> answer queued for <see cref="ProviderOperations.GetSubscriptionState"/>
+    /// says what the subscription that call names is: it has the answer's status, which the stub reports exactly as
+    /// given, documented by its provider or not. An <see cref="StubAnswerKinds.Ok"/> answer queued for
+    /// <see cref="ProviderOperations.CancelSubscription"/> accepts the cancellation, at once or at the end of the
+    /// period, and the stub records which one the request asked for in <see cref="StubCall.CancellationTiming"/>.
+    /// </para>
     /// </remarks>
     /// <param name="operation">The operation whose next call gets the answer.</param>
     /// <param name="answer">What the stub does on that call.</param>
     void Answer(ProviderOperations operation, StubAnswer answer);
+
+    /// <summary>Builds the body the provider sends for an event about a subscription, unsigned.</summary>
+    /// <remarks>
+    /// The kit signs the body with the fixture's <see cref="IWebhookSigner"/> and hands it to the provider under
+    /// test's <see cref="IBillingProvider.ReadWebhook"/>: building it is not a call, and records none.
+    /// </remarks>
+    /// <param name="subscriptionEvent">The event, in neutral terms.</param>
+    /// <returns>The raw body, as the provider sends it.</returns>
+    string SubscriptionEventBody(StubSubscriptionEvent subscriptionEvent);
 }

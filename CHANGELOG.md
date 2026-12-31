@@ -39,6 +39,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the checkout of that call is, a status its provider does not document included; and, for a cancel, answers every
   request its package makes to cancel that checkout and lets an open one be canceled where the provider can.
   `IBillingProviderStub.Answer`, `StubAnswer.Status` and `StubCall.CustomerEmail` now say so.
+- `SubscriptionConformance<TFixture>`, the subscription suite (UC-04, FR-SU-01 to FR-SU-10). A provider's test
+  project derives it once per fixture and inherits ten checks, each read from the capability declaration: every
+  declared subscription status, read from a signed subscription event, maps to its declared state and keeps the raw
+  status, and an undeclared one is Unknown with its raw status; a subscription whose provider id is not in the plan
+  map is reported with no plan code; one scheduled to cancel is reported with `CancelsAtPeriodEnd` and the time in
+  `CancelsAt`; `GetSubscriptionStateAsync` answers Canceled only for a declared status whose state is Canceled,
+  NotCanceled for every other declared status and Unavailable for an undeclared one; `ChangePlanAsync` to a plan
+  code that is not in the plan map and `ChangeQuantityAsync` to a quantity of zero are Rejected with the library's
+  `billing.` code before any stub call; `CancelSubscriptionAsync` answers Ok when the stub accepts; and a
+  cancellation asked Immediately, then AtPeriodEnd, reaches the stub with that timing each time. A failure names
+  the rule and the operation, or `ReadWebhook` for an event: core BR-11 to BR-13, BR-17, BR-20, BR-21, BR-29 or
+  BR-49, and BR-01 when a call or the reading of an event throws.
+- `StubSubscriptionEvent`, the neutral description of an event about a subscription: its event id, subscription
+  id, raw status and time, the catalog plan and cycle it is to (none for a provider id the plan map does not hold)
+  and, when it is scheduled to cancel, when.
+
+### Upgrading from 0.4.x
+
+- **Breaking for a provider's stub:** `IBillingProviderStub` has a new member,
+  `string SubscriptionEventBody(StubSubscriptionEvent subscriptionEvent)`, which every stub must implement, whether
+  or not its package derives the subscription suite. It returns the unsigned body its provider sends for the event:
+  the status written exactly as given, a status its provider does not document included; the provider id its
+  fixture's settings map the catalog plan and cycle to, or an id of its own they do not map when the plan code is
+  null; and the scheduled cancellation as its provider says a subscription is set to cancel at the end of its
+  period. The kit signs the body with the fixture's `IWebhookSigner` at the check's clock and hands it to the
+  provider's `ReadWebhook` at that time, so the signer and the provider's webhook secret must agree.
+- A package that derives the subscription suite also needs its stub to report a `StubAnswer.Status` queued for
+  `GetSubscriptionState` exactly as given, as the status of the subscription that call names, and to record in
+  `StubCall.CancellationTiming` the timing each `CancelSubscription` request asked for. `IBillingProviderStub.Answer`,
+  `StubAnswer.Status` and `StubCall.CancellationTiming` now say so.
 
 ## [0.4.0] - 2026-12-15
 
