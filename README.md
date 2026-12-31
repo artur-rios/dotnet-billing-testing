@@ -10,10 +10,10 @@ It holds **payment gateways** (`ArturRios.Billing.Gateway`'s `IPaymentGateway`) 
 same way, and ships **`FakePaymentGateway`**, an in-memory gateway a billing engine such as Moneta tests
 against instead of a payment company.
 
-> **Status:** in development, and published: `ArturRios.Billing.Testing` is on nuget.org, at `0.4.0`.
+> **Status:** in development, and published: `ArturRios.Billing.Testing` is on nuget.org, at `0.5.0`.
 > Every use case of the backlog is built (see [Roadmap](#roadmap)).
 > The plug-in points (M-01, M-02) and the gateway checks with `FakePaymentGateway` (M-06) are built.
-> The provider checks (M-03 to M-05) are built too, and ship in the next release. The operation checks (M-03):
+> The provider checks (M-03 to M-05) are built too, and ship since `0.5.0`. The operation checks (M-03):
 > the billing result checks, `BillingResultConformance<TFixture>`, the checkout checks,
 > `CheckoutConformance<TFixture>`, the subscription checks, `SubscriptionConformance<TFixture>`, and the
 > portal and price checks, `PortalAndPriceConformance<TFixture>`. The webhook and security checks (M-04):
